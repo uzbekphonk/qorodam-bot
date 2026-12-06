@@ -142,3 +142,9 @@ def welcome_group() -> str:
 
 
 SHARE_TEXT = "Men Telegramda qor odam yasayapman ⛄ Qo'shil, birga kattalashtiramiz!"
+
+
+def quiz_invite(owner: str) -> str:
+    return (f"🧠 <b>{esc(owner)}</b> sizga viktorina yubordi: <b>«Meni qanchalik bilasan?»</b>\n\n"
+            f"5 ta savol. Kamida {game.QUIZ_REWARD_SCORE} tasini topsangiz, sovg'a: 🎁 +1 qor qo'shish imkoniyati!\n\n"
+            "👇 Boshlash uchun tugmani bosing")

@@ -133,10 +133,35 @@ async def cmd_start(message: Message, command: CommandObject):
     is_new = await db.upsert_user(user.id, user.first_name, user.username, game.today())
     await ensure(message.chat, user)
     arg = command.args or ""
+    if arg.startswith("q_"):  # do'stdan kelgan viktorina havolasi
+        await start_quiz_link(message, arg[2:], is_new)
+        return
     if is_new and arg.startswith("ref_") and arg[4:].isdigit():
         if await rewards.give_referral(message.bot, db, user.id, user.first_name, int(arg[4:]), WEBAPP_URL):
             await message.answer(f"🎁 Do'stingiz taklifi uchun sizga +{game.WELCOME_BONUS} kg sovg'a qor!")
     await send_card(message.bot, message.chat.id)
+
+
+async def start_quiz_link(message: Message, quiz_id: str, is_new: bool):
+    user = message.from_user
+    quiz = await db.get_quiz(quiz_id[:16])
+    if quiz is None:
+        await message.answer("😕 Bu viktorina topilmadi.")
+        await send_card(message.bot, message.chat.id)
+        return
+    if is_new:
+        await rewards.give_referral(message.bot, db, user.id, user.first_name, quiz["owner_id"], WEBAPP_URL)
+    own = quiz["owner_id"] == user.id
+    if not WEBAPP_URL:
+        await message.answer("Viktorina faqat Mini App'da ishlaydi.")
+        return
+    if own:
+        text = "🧠 Bu sizning viktorinangiz. Kim sizni qanchalik bilishini Mini App'da ko'ring!"
+        btn = InlineKeyboardButton(text="🧠 Natijalarni koʻrish", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?open=quiz"))
+    else:
+        text = texts.quiz_invite(quiz["owner_name"])
+        btn = InlineKeyboardButton(text="🧠 Viktorinani boshlash", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?quiz={quiz['id']}"))
+    await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[btn]]))
 
 
 @router.message(Command("qorodam"))

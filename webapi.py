@@ -153,7 +153,8 @@ class Api:
         }
 
     def quiz_link(self, quiz_id: str) -> str:
-        return f"https://t.me/{self.username()}?startapp=q_{quiz_id}"
+        # ?start= bot orqali ochiladi — BotFather'da Mini App sozlanmagan bo'lsa ham ishlaydi
+        return f"https://t.me/{self.username()}?start=q_{quiz_id}"
 
     # ---------- marshrutlar ----------
     async def h_state(self, request):
