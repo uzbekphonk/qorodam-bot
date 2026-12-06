@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Qor odam</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night1:#081634; --night2:#163470; --night3:#2b5aa6;
+  --cream:#fff6e6; --cream2:#f3e6cc; --ink:#2a1d0a; --muted:#8a7a5e;
+  --red:#e8394a; --red2:#b51f30; --gold:#ffcf3f; --gold2:#f29c1f;
+  --blue:#2ea6f2; --blue2:#1b78c4; --violet:#8b5cf6; --violet2:#6334d6;
+  --green:#22b37b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--night1)}
+body{font-family:Nunito,ui-rounded,"SF Pro Rounded",system-ui,-apple-system,sans-serif;color:#fff;
+  user-select:none;-webkit-user-select:none}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+#app{position:relative;height:100%;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,var(--night1) 0%,var(--night2) 55%,var(--night3) 100%)}
+#snow{position:absolute;inset:0;pointer-events:none;z-index:1}
+
+/* ---------- yuqori qism ---------- */
+.top{position:relative;z-index:3;padding:calc(10px + env(safe-area-inset-top)) 16px 0;text-align:center}
+.toprow{display:flex;justify-content:space-between;align-items:center;height:36px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:17px;
+  background:rgba(255,255,255,.1);font-weight:800;font-size:14px;backdrop-filter:blur(6px)}
+.chip.streak{background:linear-gradient(180deg,#ff8a3d,#e8452c);box-shadow:0 3px 0 #a52a17}
+.chip.dim{opacity:.45}
+.ribbon{display:inline-block;margin-top:8px;max-width:92%;padding:9px 22px 11px;border-radius:14px;
+  background:linear-gradient(180deg,#f2505f,var(--red));box-shadow:0 5px 0 var(--red2),0 10px 24px rgba(0,0,0,.35);
+  font-weight:900;font-size:clamp(18px,5.6vw,24px);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kgline{margin-top:14px;display:flex;justify-content:center;align-items:baseline;gap:8px}
+.kg{font-size:clamp(40px,12vw,54px);font-weight:900;letter-spacing:-1px;text-shadow:0 4px 18px rgba(120,180,255,.45)}
+.kgunit{font-size:20px;font-weight:800;opacity:.8}
+.stagechip{display:inline-block;margin-top:2px;padding:5px 14px;border-radius:12px;background:var(--gold);
+  color:var(--ink);font-weight:900;font-size:14px;box-shadow:0 3px 0 var(--gold2)}
+
+/* ---------- sahna ---------- */
+.scene{position:relative;z-index:2;flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-end}
+.scene svg{width:min(100%,430px);height:100%;overflow:visible}
+#man,#manScale{transform-origin:200px 380px;transform-box:view-box}
+#manScale{transition:transform .6s cubic-bezier(.3,1.6,.5,1)}
+.bounce{animation:bounce .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes bounce{0%{transform:scale(1)}30%{transform:scale(1.12,.9)}60%{transform:scale(.95,1.07)}100%{transform:scale(1)}}
+.idle{animation:idle 3.2s ease-in-out infinite}
+@keyframes idle{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+
+.progress{position:relative;z-index:3;margin:0 16px 10px;padding:11px 14px 12px;border-radius:18px;
+  background:rgba(8,22,52,.72);backdrop-filter:blur(8px)}
+.prow{display:flex;justify-content:space-between;font-size:13.5px;font-weight:800}
+.prow span:last-child{color:#a9bde6;font-weight:700}
+.bar{margin-top:8px;height:12px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#ffe07a,var(--gold2));
+  transition:width .8s cubic-bezier(.2,.9,.3,1)}
+.melt{position:relative;z-index:3;margin:0 16px 10px;padding:9px 12px;border-radius:14px;font-size:13px;font-weight:800;
+  background:linear-gradient(90deg,rgba(255,138,61,.95),rgba(232,69,44,.95));display:none}
+
+/* ---------- pastki panel ---------- */
+.sheet{position:relative;z-index:4;background:var(--cream);color:var(--ink);border-radius:28px 28px 0 0;
+  padding:12px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+.sheet:before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#e2d3b5;margin:0 auto 12px}
+.today{display:flex;align-items:center;gap:8px;margin:-2px 2px 12px;font-size:13.5px;font-weight:800;color:var(--muted);min-height:30px}
+.avs{display:flex}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px;
+  border:2px solid var(--cream);margin-left:-8px}
+.av:first-child{margin-left:0}
+.big{width:100%;height:64px;border-radius:20px;font-size:21px;font-weight:900;color:var(--ink);
+  background:linear-gradient(180deg,#ffe066,var(--gold));box-shadow:0 6px 0 var(--gold2),0 12px 22px rgba(242,156,31,.35);
+  display:flex;align-items:center;justify-content:center;gap:10px;transition:transform .08s,box-shadow .08s}
+.big:active{transform:translateY(5px);box-shadow:0 1px 0 var(--gold2)}
+.big.done{background:#efe2c6;box-shadow:0 6px 0 #d8c8a6;color:#7a6a4c;font-size:17px}
+.big.done:active{transform:none;box-shadow:0 6px 0 #d8c8a6}
+.big .em{font-size:26px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:7px;font-size:12.5px;font-weight:900;color:var(--ink)}
+.tile b{width:100%;aspect-ratio:1;max-width:70px;border-radius:20px;display:grid;place-items:center;font-size:30px;
+  transition:transform .08s}
+.tile:active b{transform:translateY(4px)}
+.t1 b{background:linear-gradient(180deg,#a78bfa,var(--violet));box-shadow:0 5px 0 var(--violet2)}
+.t2 b{background:linear-gradient(180deg,#5cc0ff,var(--blue));box-shadow:0 5px 0 var(--blue2)}
+.t3 b{background:#fff;box-shadow:0 5px 0 #e5d6b8}
+.t4 b{background:linear-gradient(180deg,#ff6b7a,var(--red));box-shadow:0 5px 0 var(--red2)}
+.tile i{font-style:normal;position:relative}
+.badge[hidden]{display:none}
+.badge{position:absolute;top:-6px;right:-10px;min-width:22px;height:22px;border-radius:11px;background:var(--gold);
+  color:var(--ink);font-size:12px;display:grid;place-items:center;box-shadow:0 2px 0 var(--gold2)}
+
+/* ---------- uchuvchi effektlar ---------- */
+.fly{position:fixed;z-index:20;width:14px;height:14px;border-radius:50%;background:#fff;
+  box-shadow:0 0 10px rgba(255,255,255,.9);pointer-events:none}
+.plus{position:fixed;z-index:21;font-weight:900;font-size:40px;color:var(--gold);pointer-events:none;
+  text-shadow:0 3px 0 rgba(120,60,0,.5),0 0 20px rgba(255,200,60,.6);animation:plus 1.4s ease-out forwards}
+@keyframes plus{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}15%{opacity:1;transform:translate(-50%,0) scale(1.15)}
+  100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
+.confetti{position:fixed;z-index:40;width:9px;height:14px;pointer-events:none;border-radius:2px}
+
+/* ---------- oynalar ---------- */
+.backdrop{position:fixed;inset:0;z-index:30;background:rgba(3,10,28,.6);opacity:0;pointer-events:none;transition:opacity .25s}
+.backdrop.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;left:0;right:0;bottom:0;z-index:31;max-height:82%;display:flex;flex-direction:column;
+  background:var(--cream);color:var(--ink);border-radius:28px 28px 0 0;transform:translateY(105%);
+  transition:transform .32s cubic-bezier(.2,.9,.3,1);padding:12px 18px calc(18px + env(safe-area-inset-bottom))}
+.drawer.on{transform:none}
+.drawer:before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#e2d3b5;margin:0 auto 10px;flex:none}
+.drawer h2{font-size:22px;font-weight:900;margin:4px 0 12px;display:flex;justify-content:space-between;align-items:center}
+.x{width:34px;height:34px;border-radius:50%;background:#efe2c6;font-size:18px;color:#7a6a4c}
+.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+.seg{display:flex;background:#efe2c6;border-radius:14px;padding:4px;margin-bottom:12px;flex:none}
+.seg button{flex:1;height:38px;border-radius:11px;font-weight:900;font-size:14px;color:#7a6a4c}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 2px 0 #e0d0b0}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:#fff;margin-bottom:8px;
+  box-shadow:0 3px 0 #efe2c6}
+.row.me{background:#fff0b8;box-shadow:0 3px 0 #f0d77c}
+.rk{width:30px;text-align:center;font-weight:900;font-size:16px;color:#a89676}
+.rn{flex:1;font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rv{font-weight:900;color:#2c5498;font-size:15px}
+.empty{text-align:center;color:var(--muted);font-weight:800;padding:26px 0}
+.note{font-size:14px;font-weight:700;color:var(--muted);line-height:1.45}
+.linkbox{margin:14px 0;padding:12px 14px;border-radius:14px;background:#fff;border:2px dashed #e2d3b5;font-weight:800;
+  font-size:13.5px;word-break:break-all;color:#2c5498}
+.btn{width:100%;height:54px;border-radius:17px;font-weight:900;font-size:17px;color:#fff;margin-top:8px}
+.btn.blue{background:linear-gradient(180deg,#5cc0ff,var(--blue));box-shadow:0 5px 0 var(--blue2)}
+.btn.light{background:#fff;color:var(--ink);box-shadow:0 5px 0 #e5d6b8}
+.btn.gold{background:linear-gradient(180deg,#ffe066,var(--gold));color:var(--ink);box-shadow:0 5px 0 var(--gold2)}
+.btn:active{transform:translateY(4px);box-shadow:none}
+.rule{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #efe2c6;font-weight:700;font-size:14.5px;line-height:1.4}
+.rule span{font-size:22px;flex:none;width:28px;text-align:center}
+.ladder{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin-top:12px;font-weight:800;font-size:14px}
+.ladder .cur{color:var(--red)}
+.big-stat{display:flex;gap:10px;margin-bottom:4px}
+.big-stat div{flex:1;background:#fff;border-radius:16px;padding:12px;text-align:center;box-shadow:0 3px 0 #efe2c6}
+.big-stat b{display:block;font-size:26px;font-weight:900;color:#2c5498}
+.big-stat small{font-weight:800;color:var(--muted);font-size:12px}
+
+/* natija oynasi */
+.pop{position:fixed;left:50%;top:50%;z-index:41;width:min(86vw,340px);transform:translate(-50%,-50%) scale(.7);opacity:0;
+  pointer-events:none;transition:all .35s cubic-bezier(.3,1.5,.5,1);background:var(--cream);color:var(--ink);
+  border-radius:28px;padding:26px 22px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.pop.on{opacity:1;transform:translate(-50%,-50%) scale(1);pointer-events:auto}
+.pop .ic{font-size:64px;line-height:1}
+.pop h3{font-size:24px;font-weight:900;margin:10px 0 4px}
+.pop p{font-weight:800;color:var(--muted);font-size:15px;line-height:1.4}
+.pop .amt{font-size:46px;font-weight:900;color:#2c5498;margin:6px 0}
+
+.center{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:14px;padding:30px;text-align:center;background:linear-gradient(180deg,var(--night1),var(--night2))}
+.center .ic{font-size:72px}
+.center p{font-weight:800;font-size:16px;opacity:.85;line-height:1.45}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="snow"></canvas>
+  <div class="top">
+    <div class="toprow">
+      <div class="chip" id="streak">🔥 0 kun</div>
+      <button class="chip" id="sound">🔊</button>
+    </div>
+    <div class="ribbon" id="title">Qor odam</div>
+    <div class="kgline"><span class="kg" id="kg">0</span><span class="kgunit">kg</span></div>
+    <div class="stagechip" id="stage">Qor boʻlagi</div>
+  </div>
+
+  <div class="scene">
+    <svg id="svg" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet"></svg>
+  </div>
+
+  <div class="melt" id="melt"></div>
+  <div class="progress">
+    <div class="prow"><span id="nextTxt">Keyingi bosqich</span><span id="pctTxt"></span></div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+
+  <div class="sheet">
+    <div class="today" id="today"></div>
+    <button class="big" id="add"><span class="em">❄️</span><span id="addTxt">Qor qoʻshish</span></button>
+    <div class="tiles">
+      <button class="tile t1" data-open="top"><b>🏆</b>Reyting</button>
+      <button class="tile t2" data-open="invite"><b><i>🤝<span class="badge" id="invBadge" hidden></span></i></b>Taklif</button>
+      <button class="tile t3" data-open="rules"><b>📜</b>Qoidalar</button>
+      <button class="tile t4" id="swap"><b id="swapIc">👥</b><span id="swapTxt">Guruhga</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="backdrop"></div>
+
+<div class="drawer" id="d-top">
+  <h2>🏆 Reyting <button class="x" data-close>✕</button></h2>
+  <div class="seg"><button data-tab="local" class="on" id="tabLocal">Guruhda</button><button data-tab="global">Dunyo</button></div>
+  <div class="scroll" id="topList"></div>
+</div>
+
+<div class="drawer" id="d-invite">
+  <h2>🤝 Doʻstlarni chaqiring <button class="x" data-close>✕</button></h2>
+  <div class="scroll">
+    <div class="big-stat"><div><b id="invCount">0</b><small>taklif qilganlar</small></div><div><b id="invBonus">+20</b><small>har biri uchun kg</small></div></div>
+    <p class="note" id="invNote"></p>
+    <div class="linkbox" id="invLink"></div>
+    <button class="btn blue" id="shareBtn">📤 Doʻstlarga yuborish</button>
+    <button class="btn light" id="copyBtn">📋 Havolani nusxalash</button>
+  </div>
+</div>
+
+<div class="drawer" id="d-rules">
+  <h2>📜 Qanday oʻynaladi? <button class="x" data-close>✕</button></h2>
+  <div class="scroll">
+    <div class="rule"><span>❄️</span><div>Kuniga <b>1 marta</b> «Qor qoʻshish»ni bosing — 3 dan 10 kg gacha qor tushadi.</div></div>
+    <div class="rule"><span>✨</span><div><b>Oltin qor</b> — 10% ehtimol, ikki baravar koʻp qor.</div></div>
+    <div class="rule"><span>🎁</span><div><b>Qorbobo sovgʻasi</b> — 3% ehtimol, +25 kg.</div></div>
+    <div class="rule"><span>🔥</span><div>Har kuni ketma-ket qoʻshsangiz, har kunga <b>+1 kg</b> bonus (5 kg gacha).</div></div>
+    <div class="rule"><span>☀️</span><div>Bir kun hech kim qoʻshmasa, qor odam <b>10% eriydi</b>.</div></div>
+    <div class="rule"><span>👥</span><div>Guruhda hamma <b>bitta qor odamni</b> birga yasaydi, shaxsiy chatda — oʻzingizniki.</div></div>
+    <div class="ladder" id="ladder"></div>
+  </div>
+</div>
+
+<div class="pop" id="pop">
+  <div class="ic" id="popIc">❄️</div>
+  <h3 id="popH">Qor qoʻshildi!</h3>
+  <div class="amt" id="popAmt">+7 kg</div>
+  <p id="popP"></p>
+  <button class="btn gold" id="popOk" style="margin-top:16px">Zoʻr!</button>
+</div>
+
+<div class="center" id="loading"><div class="spin"></div><p>Qor odam yuklanmoqda…</p></div>
+
+<script>
+(() => {
+"use strict";
+const tg = window.Telegram && window.Telegram.WebApp;
+const $ = id => document.getElementById(id);
+const initData = tg ? tg.initData : "";
+const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
+let S = null, busy = false, tab = "local";
+
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor("#081634"); tg.setBackgroundColor("#081634"); tg.setBottomBarColor && tg.setBottomBarColor("#fff6e6"); } catch (e) {}
+  try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
+}
+const haptic = (t, s) => { try { tg.HapticFeedback[t](s); } catch (e) {} };
+
+/* ---------- ovoz ---------- */
+let soundOn = true;
+try { soundOn = localStorage.getItem("qo_sound") !== "0"; } catch (e) {}
+let actx = null;
+function tone(freq, dur, type = "sine", vol = .12, delay = 0) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = actx.currentTime + delay, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .01);
+    g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+    o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + dur);
+  } catch (e) {}
+}
+const chime = (notes, gap = .09) => notes.forEach((n, i) => tone(n, .5, "triangle", .1, i * gap));
+function renderSound() { $("sound").textContent = soundOn ? "🔊" : "🔈"; $("sound").classList.toggle("dim", !soundOn); }
+$("sound").onclick = () => { soundOn = !soundOn; try { localStorage.setItem("qo_sound", soundOn ? "1" : "0"); } catch (e) {} renderSound(); haptic("selectionChanged"); };
+renderSound();
+
+/* ---------- qor yog'ishi ---------- */
+const cv = $("snow"), cx = cv.getContext("2d");
+let flakes = [];
+function resize() {
+  const r = devicePixelRatio || 1; cv.width = innerWidth * r; cv.height = innerHeight * r; cx.setTransform(r, 0, 0, r, 0, 0);
+  flakes = Array.from({ length: Math.round(innerWidth / 6) }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    r: Math.random() * 2.6 + .8, s: Math.random() * .6 + .25, p: Math.random() * 6.28 }));
+}
+addEventListener("resize", resize); resize();
+let boost = 0;
+(function loop(t) {
+  cx.clearRect(0, 0, innerWidth, innerHeight);
+  for (const f of flakes) {
+    f.y += f.s * (1 + boost); f.x += Math.sin(t / 1400 + f.p) * .35;
+    if (f.y > innerHeight + 5) { f.y = -5; f.x = Math.random() * innerWidth; }
+    cx.globalAlpha = .35 + f.r / 5; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.29); cx.fillStyle = "#fff"; cx.fill();
+  }
+  boost *= .96;
+  requestAnimationFrame(loop);
+})(0);
+
+/* ---------- qor odam (SVG) ---------- */
+const SCALES = [1.55, 1.08, 1.1, 1.0, 0.95, 0.9];
+const BALL = id => `<radialGradient id="${id}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#eaf2fc"/><stop offset="1" stop-color="#b3c8e4"/></radialGradient>`;
+function scene(st) {
+  const stage = st.stage, melt = st.meltRisk && !st.isGroup ? 0 : 0;
+  const grow = 1 + .07 * st.progress;
+  const scale = SCALES[stage] * grow;
+  const has = k => stage >= k;
+  let man = "";
+  if (stage === 0) {
+    man = `<ellipse cx="200" cy="384" rx="72" ry="11" fill="#0a1d48" opacity=".25"/><circle cx="200" cy="320" r="64" fill="url(#gb)"/>
+           <circle cx="182" cy="306" r="5" fill="#1b2236" opacity=".0"/>`;
+  } else {
+    man = `<ellipse cx="200" cy="384" rx="110" ry="14" fill="#0a1d48" opacity=".25"/>
+    ${has(2) ? `<g stroke="#6b4226" stroke-width="6" stroke-linecap="round" fill="none">
+      <path d="M150 196 L92 150 M104 160 L96 132"/><path d="M250 196 L310 160 M296 170 L314 140"/></g>` : ""}
+    <circle cx="200" cy="300" r="86" fill="url(#gb)"/>
+    <circle cx="200" cy="190" r="62" fill="url(#gm)"/>
+    <circle cx="200" cy="104" r="47" fill="url(#gh)"/>
+    ${has(2) ? `<g fill="#24304a"><circle cx="200" cy="168" r="6"/><circle cx="200" cy="194" r="6"/><circle cx="200" cy="220" r="6"/></g>` : ""}
+    ${has(3) ? `<g><ellipse cx="200" cy="142" rx="54" ry="15" fill="#e8394a"/><rect x="214" y="140" width="22" height="58" rx="7" fill="#e8394a"/>
+      <rect x="214" y="156" width="22" height="5" fill="#fff"/><rect x="214" y="174" width="22" height="5" fill="#fff"/></g>` : ""}
+    <g fill="#1b2236"><circle cx="184" cy="96" r="5.6"/><circle cx="216" cy="96" r="5.6"/>
+      ${[0,1,2,3,4].map(i => { const a = Math.PI * (.25 + .5 * i / 4); return `<circle cx="${200 + Math.cos(a) * 22}" cy="${107 + Math.sin(a) * 14}" r="3.1"/>`; }).join("")}</g>
+    <circle cx="172" cy="112" r="8" fill="#ff7b8a" opacity=".35"/><circle cx="228" cy="112" r="8" fill="#ff7b8a" opacity=".35"/>
+    ${has(2) ? `<path d="M199 98 L240 106 L199 113 Z" fill="#ff8a1f"/>` : ""}
+    ${has(3) ? `<g fill="#1c2233"><rect x="152" y="58" width="96" height="11" rx="5"/><rect x="170" y="8" width="60" height="56" rx="7"/></g>
+      <rect x="170" y="48" width="60" height="10" fill="#e8394a"/>` : ""}
+    ${has(5) ? `<path d="M168 4 L168 -26 L184 -10 L200 -34 L216 -10 L232 -26 L232 4 Z" fill="#ffcf3f" stroke="#f29c1f" stroke-width="2"/>` : ""}`;
+  }
+  const castle = has(4) ? `<g transform="translate(300 386) scale(.62)" fill="#eef5ff">
+     <rect x="-130" y="-170" width="60" height="170"/><rect x="70" y="-170" width="60" height="170"/>
+     <rect x="-70" y="-120" width="140" height="120"/><rect x="-40" y="-230" width="80" height="230"/>
+     ${[-130,-106,-82,70,94,118].map(x => `<rect x="${x}" y="-186" width="12" height="16"/>`).join("")}
+     ${[-40,-14,12,28].map(x => `<rect x="${x}" y="-246" width="12" height="16"/>`).join("")}
+     <path d="M-22 0 V-40 A22 22 0 0 1 22 -40 V0 Z" fill="#5b7fb6"/>
+     <path d="M0 -246 V-300" stroke="#e8394a" stroke-width="5"/><path d="M0 -300 L36 -288 L0 -276 Z" fill="#e8394a"/></g>` : "";
+  const sparkles = has(5) ? Array.from({ length: 14 }, (_, i) => `<circle cx="${30 + (i * 97) % 340}" cy="${40 + (i * 53) % 260}" r="${2 + i % 3}" fill="#ffd34a"><animate attributeName="opacity" values="0;1;0" dur="${1.4 + (i % 4) * .4}s" repeatCount="indefinite" begin="${i * .17}s"/></circle>`).join("") : "";
+  const manX = has(4) ? -55 : 0;
+  return `<defs>${BALL("gb")}${BALL("gm")}${BALL("gh")}</defs>
+    <ellipse cx="200" cy="470" rx="330" ry="110" fill="#dce9f8"/><ellipse cx="160" cy="500" rx="300" ry="110" fill="#f4f9ff"/>
+    ${castle}${sparkles}
+    <g transform="translate(${manX} 0)"><g id="manScale" style="transform:scale(${scale.toFixed(3)})"><g id="man" class="idle">${man}</g></g></g>`;
+}
+
+/* ---------- holatni chizish ---------- */
+const COLORS = ["#ff8a1f", "#e8394a", "#2ea6f2", "#8b5cf6", "#22b37b", "#f2b01f", "#ef5da8"];
+const colorOf = s => COLORS[[...(s || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = sec => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return [h, m, s].map(x => String(x).padStart(2, "0")).join(":"); };
+let wait = 0, lastStage = -1;
+
+function render(st, opts = {}) {
+  S = st;
+  $("title").textContent = st.title;
+  if (!opts.keepKg) $("kg").textContent = st.kg;
+  $("stage").textContent = st.stageName;
+  const sk = st.me.streak;
+  $("streak").textContent = `🔥 ${sk} kun`;
+  $("streak").className = "chip" + (sk >= 2 ? " streak" : sk ? "" : " dim");
+  if (lastStage !== st.stage || opts.force) { $("svg").innerHTML = scene(st); lastStage = st.stage; }
+  else { const m = $("manScale"); if (m) m.style.transform = `scale(${(SCALES[st.stage] * (1 + .07 * st.progress)).toFixed(3)})`; }
+  $("nextTxt").textContent = st.next ? `${st.next.name}: yana ${st.next.need} kg` : "👑 Eng yuqori bosqich!";
+  $("pctTxt").textContent = st.next ? Math.floor(st.progress * 100) + "%" : "";
+  $("bar").style.width = (st.next ? Math.max(st.progress, .03) : 1) * 100 + "%";
+  const melt = $("melt");
+  if (st.meltRisk) {
+    melt.style.display = "block";
+    melt.textContent = st.isGroup ? `☀️ Bugun hali hech kim qor qoʻshmadi — yarim tunda ${st.meltAmount} kg eriydi!`
+                                  : `☀️ Bugun qor qoʻshmasangiz, yarim tunda ${st.meltAmount} kg eriydi!`;
+  } else melt.style.display = "none";
+  // bugun qo'shganlar
+  const names = st.todayNames || [];
+  $("today").innerHTML = names.length
+    ? `<div class="avs">${names.slice(0, 5).map(n => `<div class="av" style="background:${colorOf(n.name)}">${esc([...n.name][0] || "?")}</div>`).join("")}</div>
+       <span>${st.isGroup ? `Bugun ${st.todayCount} kishi qor qoʻshdi` : `Bugun +${names[0].kg} kg qoʻshdingiz`}</span>`
+    : `<span>${st.isGroup ? "Bugun hali hech kim qoʻshmadi — birinchi boʻling! 👇" : "Bugungi qoringizni qoʻshing 👇"}</span>`;
+  // tugma
+  wait = st.me.waitSec;
+  renderButton();
+  // pastki tugmalar
+  $("swapIc").textContent = st.isGroup ? "👤" : "👥";
+  $("swapTxt").textContent = st.isGroup ? "Shaxsiy" : "Guruhga";
+  $("tabLocal").textContent = st.isGroup ? "Guruhda" : "Mening";
+  const b = $("invBadge"); b.hidden = !st.invited || st.isGroup; b.textContent = st.invited;
+}
+function renderButton() {
+  const btn = $("add");
+  if (!S) return;
+  if (S.me.canAdd) { btn.classList.remove("done"); btn.innerHTML = `<span class="em">❄️</span><span>Qor qoʻshish</span>`; }
+  else { btn.classList.add("done"); btn.innerHTML = `<span class="em">✅</span><span>Ertaga yana · ${fmt(Math.max(wait, 0))}</span>`; }
+}
+setInterval(() => { if (S && !S.me.canAdd) { wait--; if (wait <= 0) load(); else renderButton(); } }, 1000);
+
+/* ---------- API ---------- */
+async function api(path) {
+  const r = await fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ initData, startParam }) });
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const err = new Error((j && j.error) || ("HTTP " + r.status)); err.code = j && j.error; throw err; }
+  return j;
+}
+function fail(e) {
+  const msg = e.code === "not_member" ? "Bu guruh qor odamini koʻrish uchun guruh aʼzosi boʻlishingiz kerak."
+    : e.code === "expired" || e.code === "bad_init_data" ? "Sessiya eskirdi. Ilovani yopib, qaytadan oching."
+    : "Internet bilan bogʻliq muammo. Birozdan keyin qayta urinib koʻring.";
+  $("loading").innerHTML = `<div class="ic">⛄</div><p>${msg}</p><button class="btn gold" style="max-width:260px" onclick="location.reload()">Qayta urinish</button>`;
+  $("loading").style.display = "flex";
+}
+async function load() {
+  try { const st = await api("state"); render(st); $("loading").style.display = "none"; }
+  catch (e) { fail(e); }
+}
+
+/* ---------- qor qo'shish ---------- */
+function countUp(from, to, ms = 900) {
+  const t0 = performance.now(), el = $("kg");
+  (function step(t) { const p = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(from + (to - from) * e); if (p < 1) requestAnimationFrame(step); })(t0);
+}
+function flyToMan() {
+  const b = $("add").getBoundingClientRect(), m = ($("man") || $("svg")).getBoundingClientRect();
+  const tx = m.left + m.width / 2, ty = m.top + m.height * .55;
+  for (let i = 0; i < 16; i++) {
+    const d = document.createElement("div"); d.className = "fly";
+    const sx = b.left + b.width * (.2 + .6 * Math.random()), sy = b.top + 10;
+    d.style.left = sx + "px"; d.style.top = sy + "px"; document.body.appendChild(d);
+    const dx = tx - sx + (Math.random() - .5) * 80, dy = ty - sy + (Math.random() - .5) * 60;
+    d.animate([{ transform: "translate(0,0) scale(.6)", opacity: 1 },
+      { transform: `translate(${dx * .5}px,${dy * .5 - 80}px) scale(1.2)`, opacity: 1, offset: .5 },
+      { transform: `translate(${dx}px,${dy}px) scale(.4)`, opacity: 0 }],
+      { duration: 650 + Math.random() * 250, easing: "cubic-bezier(.3,.6,.4,1)", delay: i * 22 }).onfinish = () => d.remove();
+  }
+}
+function floatPlus(text) {
+  const m = ($("man") || $("svg")).getBoundingClientRect();
+  const p = document.createElement("div"); p.className = "plus"; p.textContent = text;
+  p.style.left = (m.left + m.width / 2) + "px"; p.style.top = (m.top + m.height * .25) + "px";
+  document.body.appendChild(p); setTimeout(() => p.remove(), 1500);
+}
+function confetti() {
+  const cols = ["#ffcf3f", "#e8394a", "#2ea6f2", "#22b37b", "#8b5cf6", "#fff"];
+  for (let i = 0; i < 80; i++) {
+    const c = document.createElement("div"); c.className = "confetti";
+    c.style.background = cols[i % cols.length]; c.style.left = (innerWidth / 2) + "px"; c.style.top = (innerHeight * .35) + "px";
+    document.body.appendChild(c);
+    const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 260;
+    c.animate([{ transform: "translate(0,0) rotate(0)", opacity: 1 },
+      { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v + 380}px) rotate(${Math.random() * 900}deg)`, opacity: 0 }],
+      { duration: 1400 + Math.random() * 800, easing: "cubic-bezier(.2,.7,.4,1)" }).onfinish = () => c.remove();
+  }
+}
+function showPop(ic, h, amt, p) {
+  $("popIc").textContent = ic; $("popH").textContent = h; $("popAmt").textContent = amt; $("popP").innerHTML = p;
+  $("pop").classList.add("on"); $("backdrop").classList.add("on");
+}
+$("popOk").onclick = () => { $("pop").classList.remove("on"); closeAll(); haptic("selectionChanged"); };
+
+$("add").onclick = async () => {
+  if (!S || busy) return;
+  if (!S.me.canAdd) { haptic("notificationOccurred", "warning"); tone(220, .2, "sine", .08);
+    tg && tg.showAlert ? tg.showAlert(`Bugun qor qoʻshdingiz ✅\nKeyingisi ${fmt(wait)} dan keyin.`) : null; return; }
+  busy = true; haptic("impactOccurred", "medium");
+  const before = S.kg;
+  flyToMan(); boost = 6; tone(660, .15, "sine", .08); tone(880, .15, "sine", .06, .08);
+  try {
+    const [r] = await Promise.all([api("add"), new Promise(res => setTimeout(res, 700))]);
+    if (!r.ok) { render(r.state); haptic("notificationOccurred", "warning"); busy = false; return; }
+    render(r.state, { keepKg: true });
+    const m = $("man"); if (m) { m.classList.remove("idle", "bounce"); void m.offsetWidth; m.classList.add("bounce");
+      setTimeout(() => { m.classList.remove("bounce"); m.classList.add("idle"); }, 750); }
+    countUp(before, r.state.kg); floatPlus(`+${r.roll.total} kg`);
+    haptic("notificationOccurred", "success"); chime([784, 988, 1175]);
+    const extra = r.roll.streakBonus ? `<br>🔥 ${r.streak} kun ketma-ket: +${r.roll.streakBonus} kg bonus` : "";
+    setTimeout(() => {
+      if (r.stageUp) {
+        confetti(); chime([523, 659, 784, 1047, 1319], .11);
+        showPop("🎉", "Yangi bosqich!", r.state.stageName, `Qor odam oʻsdi! Yangi bezaklar ochildi.${extra}`);
+      } else if (r.roll.kind === "sovga") {
+        confetti(); showPop("🎁", "Qorbobo sovgʻasi!", `+${r.roll.total} kg`, `Omadingiz chopdi!${extra}`);
+      } else if (r.roll.kind === "oltin") {
+        chime([1047, 1319, 1568]); showPop("✨", "Oltin qor!", `+${r.roll.total} kg`, `Ikki baravar koʻp qor tushdi!${extra}`);
+      }
+    }, 900);
+  } catch (e) { fail(e); }
+  busy = false;
+};
+
+/* ---------- oynalar ---------- */
+function openD(name) {
+  closeAll(true); $("d-" + name).classList.add("on"); $("backdrop").classList.add("on"); haptic("impactOccurred", "light");
+  if (name === "top") loadTop();
+  if (name === "invite") fillInvite();
+  if (name === "rules") fillRules();
+}
+function closeAll(keep) {
+  document.querySelectorAll(".drawer.on").forEach(d => d.classList.remove("on"));
+  if (!keep && !$("pop").classList.contains("on")) $("backdrop").classList.remove("on");
+}
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openD(b.dataset.open));
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeAll());
+$("backdrop").onclick = () => { $("pop").classList.remove("on"); closeAll(); };
+
+let topData = null;
+async function loadTop() {
+  $("topList").innerHTML = `<div class="empty">Yuklanmoqda…</div>`;
+  try { topData = await api("top"); drawTop(); } catch (e) { $("topList").innerHTML = `<div class="empty">Yuklab boʻlmadi</div>`; }
+}
+function drawTop() {
+  if (!topData) return;
+  const medal = i => ["🥇", "🥈", "🥉"][i] || (i + 1);
+  let h = "";
+  if (tab === "local") {
+    if (!topData.local.length) h = `<div class="empty">Hali hech kim qor qoʻshmadi ❄️</div>`;
+    h += topData.local.map((r, i) => `<div class="row${r.me ? " me" : ""}"><div class="rk">${medal(i)}</div>
+      <div class="av" style="background:${colorOf(r.name)};margin:0">${esc([...r.name][0])}</div>
+      <div class="rn">${esc(r.name)}${r.streak >= 2 ? ` <small>🔥${r.streak}</small>` : ""}</div><div class="rv">${r.total} kg</div></div>`).join("");
+  } else {
+    h = topData.global.map((r, i) => `<div class="row${r.me ? " me" : ""}"><div class="rk">${medal(i)}</div>
+      <div class="rn">${r.isGroup ? "👥" : "👤"} ${esc(r.title)}</div><div class="rv">${r.kg} kg</div></div>`).join("")
+      || `<div class="empty">Hali boʻsh</div>`;
+    h += `<p class="note" style="text-align:center;margin-top:8px">📍 Sizning qor odamingiz: <b>${topData.place}-oʻrin</b> (${topData.kg} kg)</p>`;
+  }
+  $("topList").innerHTML = h;
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+  tab = b.dataset.tab; document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x === b));
+  haptic("selectionChanged"); drawTop();
+});
+
+function fillInvite() {
+  $("invCount").textContent = S.invited; $("invBonus").textContent = "+" + S.rules.referral;
+  $("invNote").innerHTML = S.isGroup
+    ? "Guruh aʼzolarini oʻyinga chaqiring: havolani bosgan aʼzo darhol guruh qor odamiga qor qoʻsha oladi."
+    : `Doʻstingiz havola orqali kirsa, sizga <b>+${S.rules.referral} kg</b>, unga <b>+${S.rules.welcome} kg</b> sovgʻa qor.`;
+  $("invLink").textContent = S.shareLink;
+}
+$("shareBtn").onclick = () => {
+  const text = S.isGroup ? "Guruhimiz qor odamiga qor qoʻsh! ⛄" : "Men Telegramda qor odam yasayapman ⛄ Qoʻshil, birga kattalashtiramiz!";
+  const url = `https://t.me/share/url?url=${encodeURIComponent(S.shareLink)}&text=${encodeURIComponent(text)}`;
+  haptic("impactOccurred", "light");
+  tg ? tg.openTelegramLink(url) : open(url);
+};
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText(S.shareLink); $("copyBtn").textContent = "✅ Nusxalandi"; haptic("notificationOccurred", "success"); }
+  catch (e) { $("copyBtn").textContent = "Havolani bosib turib nusxalang"; }
+  setTimeout(() => $("copyBtn").textContent = "📋 Havolani nusxalash", 1800);
+};
+function fillRules() {
+  $("ladder").innerHTML = `<b style="grid-column:1/3;margin-bottom:4px">🏔 Bosqichlar</b>` +
+    S.stages.map((s, i) => `<span class="${i === S.stage ? "cur" : ""}">${i === S.stage ? "👉 " : ""}${esc(s.name)}</span><span class="${i === S.stage ? "cur" : ""}">${s.kg} kg</span>`).join("");
+}
+$("swap").onclick = () => {
+  haptic("impactOccurred", "light");
+  const url = S.isGroup ? `https://t.me/${S.botUsername}?startapp=me` : S.groupLink;
+  tg ? tg.openTelegramLink(url) : open(url);
+};
+
+/* ---------- boshlash ---------- */
+if (!initData) {
+  $("loading").innerHTML = `<div class="ic">⛄</div><p>Bu oʻyin Telegram ichida ochiladi.<br>Botga kirib «Oʻynash» tugmasini bosing.</p>`;
+} else load();
+})();
+</script>
+</body>
+</html>
