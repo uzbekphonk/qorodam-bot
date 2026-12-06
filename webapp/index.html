@@ -778,8 +778,10 @@ $("qzClose").onclick = () => { closeQuiz(); load(); };
 if (!initData) {
   $("loading").innerHTML = `<div class="ic">⛄</div><p>Bu oʻyin Telegram ichida ochiladi.<br>Botga kirib «Oʻynash» tugmasini bosing.</p>`;
 } else load().then(() => {
-  if (startParam.startsWith("q_")) playQuiz(startParam.slice(2));
-  else if (new URLSearchParams(location.search).get("open") === "quiz") openD("quiz");
+  const qs = new URLSearchParams(location.search);
+  const quizId = startParam.startsWith("q_") ? startParam.slice(2) : qs.get("quiz");
+  if (quizId) playQuiz(quizId);
+  else if (qs.get("open") === "quiz") openD("quiz");
 });
 })();
 </script>
