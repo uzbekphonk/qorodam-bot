@@ -147,6 +147,44 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .pop p{font-weight:800;color:var(--muted);font-size:15px;line-height:1.4}
 .pop .amt{font-size:46px;font-weight:900;color:#2c5498;margin:6px 0}
 
+/* viktorina */
+.qz{position:fixed;inset:0;z-index:45;display:none;flex-direction:column;
+  background:linear-gradient(180deg,var(--night1),var(--night2) 60%,var(--night3));padding:calc(14px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom))}
+.qz.on{display:flex}
+.qzhead{display:flex;justify-content:space-between;align-items:center}
+.qztitle{text-align:center;font-weight:900;font-size:clamp(20px,6vw,26px);margin:14px 0 6px;line-height:1.2}
+.qzsub{text-align:center;font-weight:700;opacity:.75;font-size:14px}
+.dots{display:flex;gap:7px;justify-content:center;margin:16px 0 8px}
+.dots i{width:30px;height:7px;border-radius:4px;background:rgba(255,255,255,.18)}
+.dots i.cur{background:#fff}.dots i.ok{background:var(--green)}.dots i.bad{background:var(--red)}
+.qcard{margin-top:10px;background:var(--cream);color:var(--ink);border-radius:24px;padding:20px 16px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.qtext{font-size:21px;font-weight:900;text-align:center;line-height:1.25;margin-bottom:16px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;margin-bottom:10px;padding:10px 14px;border-radius:16px;
+  background:#fff;box-shadow:0 4px 0 #e5d6b8;font-weight:800;font-size:16.5px;text-align:left;color:var(--ink);transition:transform .08s}
+.opt:active{transform:translateY(3px)}
+.opt b{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;background:#efe2c6;font-size:14px}
+.opt.ok{background:#d7f7e8;box-shadow:0 4px 0 #7fd6ae}.opt.ok b{background:var(--green);color:#fff}
+.opt.bad{background:#ffe0e3;box-shadow:0 4px 0 #f19aa3}.opt.bad b{background:var(--red);color:#fff}
+.opt[disabled]{pointer-events:none}
+.score{font-size:64px;font-weight:900;text-align:center;line-height:1}
+.reward{margin:14px 0 4px;padding:12px 14px;border-radius:16px;text-align:center;font-weight:900;font-size:16px;
+  background:linear-gradient(90deg,#ffe066,var(--gold));color:var(--ink);box-shadow:0 4px 0 var(--gold2)}
+.bq{display:flex;gap:8px;align-items:flex-start;margin-bottom:12px}
+.bq textarea{flex:1;resize:none;border:2px solid #e2d3b5;border-radius:14px;padding:10px 12px;font:inherit;font-weight:900;
+  font-size:17px;color:var(--ink);background:#fff;min-height:62px}
+.shuffle{flex:none;width:48px;height:48px;border-radius:14px;background:#efe2c6;font-size:22px}
+.orow{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+.orow input{flex:1;height:48px;border:2px solid #e2d3b5;border-radius:14px;padding:0 12px;font:inherit;font-weight:800;font-size:16px;color:var(--ink);background:#fff}
+.mark{flex:none;width:40px;height:40px;border-radius:50%;border:3px solid #d8c8a6;background:#fff;font-size:18px;color:transparent}
+.mark.on{border-color:var(--green);background:var(--green);color:#fff}
+.orow.on input{border-color:var(--green);background:#effcf5}
+.hint{font-size:13px;font-weight:800;color:var(--muted);margin:2px 0 10px;text-align:center}
+.hint.warn{color:var(--red)}
+.brow{display:flex;gap:10px;margin-top:6px}.brow .btn{margin-top:0}
+.btn[disabled]{opacity:.45}
+.big.bonus{background:linear-gradient(180deg,#9ef0c8,var(--green));box-shadow:0 6px 0 #138a5c,0 12px 22px rgba(34,179,123,.35);color:#fff}
+.big.bonus:active{box-shadow:0 1px 0 #138a5c}
+
 .center{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:14px;padding:30px;text-align:center;background:linear-gradient(180deg,var(--night1),var(--night2))}
 .center .ic{font-size:72px}
@@ -161,7 +199,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
   <div class="top">
     <div class="toprow">
       <div class="chip" id="streak">🔥 0 kun</div>
-      <button class="chip" id="sound">🔊</button>
+      <div style="display:flex;gap:8px"><button class="chip" data-open="rules">❓</button><button class="chip" id="sound">🔊</button></div>
     </div>
     <div class="ribbon" id="title">Qor odam</div>
     <div class="kgline"><span class="kg" id="kg">0</span><span class="kgunit">kg</span></div>
@@ -184,7 +222,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     <div class="tiles">
       <button class="tile t1" data-open="top"><b>🏆</b>Reyting</button>
       <button class="tile t2" data-open="invite"><b><i>🤝<span class="badge" id="invBadge" hidden></span></i></b>Taklif</button>
-      <button class="tile t3" data-open="rules"><b>📜</b>Qoidalar</button>
+      <button class="tile t3" data-open="quiz"><b><i>🧠<span class="badge" id="quizBadge" hidden></span></i></b>Viktorina</button>
       <button class="tile t4" id="swap"><b id="swapIc">👥</b><span id="swapTxt">Guruhga</span></button>
     </div>
   </div>
@@ -218,8 +256,20 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     <div class="rule"><span>🔥</span><div>Har kuni ketma-ket qoʻshsangiz, har kunga <b>+1 kg</b> bonus (5 kg gacha).</div></div>
     <div class="rule"><span>☀️</span><div>Bir kun hech kim qoʻshmasa, qor odam <b>10% eriydi</b>.</div></div>
     <div class="rule"><span>👥</span><div>Guruhda hamma <b>bitta qor odamni</b> birga yasaydi, shaxsiy chatda — oʻzingizniki.</div></div>
+    <div class="rule"><span>🤝</span><div>Doʻst taklif qilsangiz: <b>+20 kg</b> va <b>1 ta qoʻshimcha qor qoʻshish</b> imkoniyati.</div></div>
+    <div class="rule"><span>🧠</span><div>Oʻzingiz haqingizda <b>5 savollik viktorina</b> tuzing. Doʻstingiz <b>4 yoki 5 tasini</b> topsa, unga 1 ta qoʻshimcha imkoniyat beriladi.</div></div>
     <div class="ladder" id="ladder"></div>
   </div>
+</div>
+
+<div class="drawer" id="d-quiz">
+  <h2><span id="quizH">🧠 Viktorina</span> <button class="x" data-close>✕</button></h2>
+  <div class="scroll" id="quizBody"></div>
+</div>
+
+<div class="qz" id="qz">
+  <div class="qzhead"><span class="chip" id="qzCount">1/5</span><button class="chip" id="qzClose">✕</button></div>
+  <div id="qzBody" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
 </div>
 
 <div class="pop" id="pop">
@@ -374,19 +424,22 @@ function render(st, opts = {}) {
   $("swapTxt").textContent = st.isGroup ? "Shaxsiy" : "Guruhga";
   $("tabLocal").textContent = st.isGroup ? "Guruhda" : "Mening";
   const b = $("invBadge"); b.hidden = !st.invited || st.isGroup; b.textContent = st.invited;
+  const qb = $("quizBadge"); qb.hidden = !(st.quiz && st.quiz.answered); qb.textContent = st.quiz ? st.quiz.answered : "";
 }
 function renderButton() {
   const btn = $("add");
   if (!S) return;
-  if (S.me.canAdd) { btn.classList.remove("done"); btn.innerHTML = `<span class="em">❄️</span><span>Qor qoʻshish</span>`; }
+  btn.classList.remove("done", "bonus");
+  if (!S.me.dailyDone) btn.innerHTML = `<span class="em">❄️</span><span>Qor qoʻshish</span>`;
+  else if (S.me.bonusChances > 0) { btn.classList.add("bonus"); btn.innerHTML = `<span class="em">🎁</span><span>Bonus qor qoʻshish · ${S.me.bonusChances}</span>`; }
   else { btn.classList.add("done"); btn.innerHTML = `<span class="em">✅</span><span>Ertaga yana · ${fmt(Math.max(wait, 0))}</span>`; }
 }
 setInterval(() => { if (S && !S.me.canAdd) { wait--; if (wait <= 0) load(); else renderButton(); } }, 1000);
 
 /* ---------- API ---------- */
-async function api(path) {
+async function api(path, extra) {
   const r = await fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ initData, startParam }) });
+    body: JSON.stringify(Object.assign({ initData, startParam }, extra || {})) });
   let j = null; try { j = await r.json(); } catch (e) {}
   if (!r.ok) { const err = new Error((j && j.error) || ("HTTP " + r.status)); err.code = j && j.error; throw err; }
   return j;
@@ -450,7 +503,7 @@ $("popOk").onclick = () => { $("pop").classList.remove("on"); closeAll(); haptic
 $("add").onclick = async () => {
   if (!S || busy) return;
   if (!S.me.canAdd) { haptic("notificationOccurred", "warning"); tone(220, .2, "sine", .08);
-    tg && tg.showAlert ? tg.showAlert(`Bugun qor qoʻshdingiz ✅\nKeyingisi ${fmt(wait)} dan keyin.`) : null; return; }
+    tg && tg.showAlert ? tg.showAlert(`Bugun qor qoʻshdingiz ✅\nKeyingisi ${fmt(wait)} dan keyin.\n\nKoʻproq qor uchun doʻst taklif qiling yoki doʻstingiz viktorinasida 4/5 toping 🧠`) : null; return; }
   busy = true; haptic("impactOccurred", "medium");
   const before = S.kg;
   flyToMan(); boost = 6; tone(660, .15, "sine", .08); tone(880, .15, "sine", .06, .08);
@@ -469,6 +522,8 @@ $("add").onclick = async () => {
         showPop("🎉", "Yangi bosqich!", r.state.stageName, `Qor odam oʻsdi! Yangi bezaklar ochildi.${extra}`);
       } else if (r.roll.kind === "sovga") {
         confetti(); showPop("🎁", "Qorbobo sovgʻasi!", `+${r.roll.total} kg`, `Omadingiz chopdi!${extra}`);
+      } else if (r.usedBonus) {
+        chime([1047, 1319, 1568]); showPop("🎁", "Bonus qor!", `+${r.roll.total} kg`, r.state.me.bonusChances ? `Yana ${r.state.me.bonusChances} ta imkoniyatingiz bor.` : "Qoʻshimcha imkoniyatdan foydalandingiz.");
       } else if (r.roll.kind === "oltin") {
         chime([1047, 1319, 1568]); showPop("✨", "Oltin qor!", `+${r.roll.total} kg`, `Ikki baravar koʻp qor tushdi!${extra}`);
       }
@@ -483,6 +538,7 @@ function openD(name) {
   if (name === "top") loadTop();
   if (name === "invite") fillInvite();
   if (name === "rules") fillRules();
+  if (name === "quiz") quizHome();
 }
 function closeAll(keep) {
   document.querySelectorAll(".drawer.on").forEach(d => d.classList.remove("on"));
@@ -547,10 +603,184 @@ $("swap").onclick = () => {
   tg ? tg.openTelegramLink(url) : open(url);
 };
 
+/* ---------- viktorina ---------- */
+const BANK = [
+  ["Sevimli taomim qaysi?", ["Osh", "Somsa", "Manti", "Lagʻmon"]],
+  ["Qaysi fasl menga koʻproq yoqadi?", ["Qish", "Bahor", "Yoz", "Kuz"]],
+  ["Boʻsh vaqtimda nima qilaman?", ["Uxlayman", "Oʻyin oʻynayman", "Kitob oʻqiyman", "Sport bilan shugʻullanaman"]],
+  ["Sevimli rangim qaysi?", ["Qizil", "Koʻk", "Qora", "Yashil"]],
+  ["Qaysi ichimlikni yaxshi koʻraman?", ["Choy", "Qahva", "Kola", "Sharbat"]],
+  ["Ertalab qanday turaman?", ["Erta va tetik", "Zoʻrgʻa", "Budilnik 5 marta chalinadi", "Tushgacha uxlayman"]],
+  ["Qaysi hayvonni yaxshi koʻraman?", ["Mushuk", "It", "Ot", "Quyon"]],
+  ["Orzuimdagi sayohat qayerga?", ["Turkiya", "Dubay", "Yevropa", "Yaponiya"]],
+  ["Qanday musiqa tinglayman?", ["Oʻzbek estradasi", "Rep", "Pop", "Klassika"]],
+  ["Telefonda eng koʻp qaysi ilovada oʻtiraman?", ["Telegram", "Instagram", "TikTok", "YouTube"]],
+  ["Maktabda qaysi fan yoqardi?", ["Matematika", "Tarix", "Ingliz tili", "Jismoniy tarbiya"]],
+  ["Jahlim chiqsa nima qilaman?", ["Jim boʻlib qolaman", "Baqiraman", "Ovqat yeyman", "Uxlab qolaman"]],
+  ["Sevimli bayramim qaysi?", ["Yangi yil", "Navroʻz", "Tugʻilgan kunim", "Hayit"]],
+  ["Qaysi sport turi menga yoqadi?", ["Futbol", "Boks", "Shaxmat", "Suzish"]],
+  ["Kechqurun nima yeyishni yaxshi koʻraman?", ["Shashlik", "Pitsa", "Shirinlik", "Hech narsa"]],
+  ["Qaysi sovgʻa menga koʻproq yoqadi?", ["Gul", "Telefon", "Kitob", "Pul"]],
+  ["Qishda eng yoqtirgan ishim?", ["Qor otishib oʻynash", "Issiq choy ichish", "Qor odam yasash", "Uydan chiqmaslik"]],
+  ["Qanday kinolarni yoqtiraman?", ["Komediya", "Qoʻrqinchli", "Romantik", "Jangari"]],
+];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+let qb = null; // tuzilayotgan viktorina
+
+function quizHome() {
+  $("quizH").textContent = "🧠 Viktorina";
+  $("quizBody").innerHTML = `<div class="empty">Yuklanmoqda…</div>`;
+  api("quiz/mine").then(r => {
+    if (!r.quiz) {
+      $("quizBody").innerHTML = `
+        <div class="ic" style="font-size:64px;text-align:center">🧠</div>
+        <h3 style="text-align:center;font-size:22px;font-weight:900;margin:8px 0">Meni qanchalik bilasan?</h3>
+        <p class="note" style="text-align:center">Oʻzingiz haqingizda <b>5 ta savol</b> tuzing va doʻstlaringizga yuboring.
+        Kim <b>4 yoki 5 tasini</b> topsa, unga <b>+1 qor qoʻshish</b> imkoniyati beriladi. Kim qancha topganini siz koʻrib turasiz!</p>
+        <button class="btn gold" style="margin-top:16px" id="qzNew">✏️ Viktorina tuzish</button>`;
+      $("qzNew").onclick = startBuilder;
+      return;
+    }
+    const q = r.quiz;
+    const res = q.results.length
+      ? q.results.map((x, i) => `<div class="row"><div class="rk">${["🥇", "🥈", "🥉"][i] || i + 1}</div>
+          <div class="av" style="background:${colorOf(x.name)};margin:0">${esc([...x.name][0])}</div>
+          <div class="rn">${esc(x.name)}</div><div class="rv">${x.score}/5 ${x.score >= 4 ? "🏅" : ""}</div></div>`).join("")
+      : `<div class="empty">Hali hech kim javob bermadi.<br>Havolani doʻstlaringizga yuboring 👇</div>`;
+    $("quizBody").innerHTML = `
+      <div class="big-stat"><div><b>${q.results.length}</b><small>javob berdi</small></div>
+        <div><b>${q.results.filter(x => x.score >= 4).length}</b><small>4–5 topdi</small></div></div>
+      <button class="btn blue" id="qzShare">📤 Doʻstlarga yuborish</button>
+      <div class="linkbox" id="qzLink">${esc(q.link)}</div>
+      <h3 style="font-weight:900;margin:6px 0 10px">Kim meni qanchalik biladi?</h3>${res}
+      <button class="btn light" style="margin-top:10px" id="qzNew">🔄 Yangi viktorina tuzish</button>`;
+    $("qzShare").onclick = () => shareQuiz(q.link);
+    $("qzNew").onclick = startBuilder;
+  }).catch(() => { $("quizBody").innerHTML = `<div class="empty">Yuklab boʻlmadi</div>`; });
+}
+function shareQuiz(link) {
+  const text = "Meni qanchalik yaxshi bilasan? 🧠 5 ta savolga javob ber, 4 tasini topsang sovgʻa bor! ⛄";
+  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  haptic("impactOccurred", "light");
+  tg ? tg.openTelegramLink(url) : open(url);
+}
+function startBuilder() {
+  const pick = shuffle(BANK).slice(0, 5);
+  qb = { step: 0, items: pick.map(([q, o]) => ({ q, options: o.slice(), correct: null })) };
+  renderBuilder();
+}
+function validItem(it) {
+  const o = it.options.map(x => x.trim());
+  return it.q.trim().length >= 3 && o.every(x => x.length >= 1) && new Set(o.map(x => x.toLowerCase())).size === 4 && it.correct !== null;
+}
+function renderBuilder() {
+  const it = qb.items[qb.step], last = qb.step === 4;
+  $("quizH").textContent = `✏️ Savol ${qb.step + 1}/5`;
+  $("quizBody").innerHTML = `
+    <div class="dots" style="margin-top:0">${qb.items.map((x, i) => `<i class="${i === qb.step ? "cur" : validItem(x) ? "ok" : ""}" style="${i === qb.step ? "background:#2a1d0a" : validItem(x) ? "" : "background:#e2d3b5"}"></i>`).join("")}</div>
+    <div class="bq"><textarea id="bqText" rows="2" maxlength="120">${esc(it.q)}</textarea><button class="shuffle" id="bqShuf" title="Boshqa savol">🔀</button></div>
+    ${it.options.map((o, i) => `<div class="orow${it.correct === i ? " on" : ""}"><button class="mark${it.correct === i ? " on" : ""}" data-i="${i}">✓</button>
+      <input maxlength="60" data-i="${i}" value="${esc(o)}"></div>`).join("")}
+    <p class="hint" id="bqHint">✅ Oʻzingiz uchun toʻgʻri javobni belgilang. Savol va javoblarni oʻzgartirsa boʻladi.</p>
+    <div class="brow">${qb.step ? `<button class="btn light" id="bqBack">← Orqaga</button>` : ""}
+      <button class="btn gold" id="bqNext">${last ? "✅ Saqlash" : "Keyingi →"}</button></div>`;
+  $("bqText").oninput = e => { it.q = e.target.value; };
+  document.querySelectorAll(".orow input").forEach(inp => inp.oninput = e => { it.options[+e.target.dataset.i] = e.target.value; });
+  document.querySelectorAll(".mark").forEach(m => m.onclick = () => { it.correct = +m.dataset.i; haptic("selectionChanged"); renderBuilder(); });
+  $("bqShuf").onclick = () => {
+    const used = new Set(qb.items.map(x => x.q));
+    const free = BANK.filter(([q]) => !used.has(q));
+    const [q, o] = free[Math.floor(Math.random() * free.length)] || BANK[0];
+    qb.items[qb.step] = { q, options: o.slice(), correct: null }; haptic("selectionChanged"); renderBuilder();
+  };
+  if ($("bqBack")) $("bqBack").onclick = () => { qb.step--; renderBuilder(); };
+  $("bqNext").onclick = async () => {
+    if (!validItem(it)) {
+      const h = $("bqHint"); h.classList.add("warn");
+      h.textContent = it.correct === null ? "☝️ Avval toʻgʻri javobni belgilang" : "☝️ Savol va 4 ta har xil javobni toʻldiring";
+      haptic("notificationOccurred", "error"); return;
+    }
+    if (!last) { qb.step++; renderBuilder(); return; }
+    const btn = $("bqNext"); btn.disabled = true; btn.textContent = "Saqlanmoqda…";
+    try {
+      const r = await api("quiz/create", { questions: qb.items.map(x => ({ q: x.q.trim(), options: x.options.map(o => o.trim()), correct: x.correct })) });
+      haptic("notificationOccurred", "success"); confetti(); chime([523, 659, 784, 1047], .1);
+      qb = null; S.quiz = { id: r.id, link: r.link, answered: 0 };
+      quizHome();
+    } catch (e) { btn.disabled = false; btn.textContent = "✅ Saqlash"; $("bqHint").textContent = "Saqlab boʻlmadi, qayta urinib koʻring"; }
+  };
+}
+
+/* do'stning viktorinasini yechish */
+let QZ = null;
+async function playQuiz(id) {
+  $("qz").classList.add("on"); $("qzBody").innerHTML = `<div class="spin" style="margin:40vh auto 0"></div>`;
+  try { QZ = await api("quiz/get", { quizId: id }); }
+  catch (e) { $("qzBody").innerHTML = `<p class="qzsub" style="margin-top:35vh">Viktorina topilmadi 😕</p>`; return; }
+  QZ.answers = QZ.attempt ? QZ.attempt.answers.slice() : [];
+  QZ.results = QZ.answers.map((a, i) => a === QZ.revealed[i]);
+  if (QZ.isOwner) {
+    $("qzCount").textContent = "🧠";
+    $("qzBody").innerHTML = `<div class="qztitle" style="margin-top:28vh">Bu sizning viktorinangiz 😊</div>
+      <p class="qzsub">Havolani doʻstlaringizga yuboring va kim sizni qanchalik bilishini koʻring.</p>
+      <button class="btn gold" style="margin-top:20px" id="qzMine">🧠 Natijalarni koʻrish</button>`;
+    $("qzMine").onclick = () => { closeQuiz(); openD("quiz"); };
+    return;
+  }
+  if (QZ.attempt && QZ.attempt.done) return quizResult(QZ.attempt.score, false);
+  quizQuestion();
+}
+function quizQuestion() {
+  const i = QZ.answers.length, q = QZ.questions[i];
+  $("qzCount").textContent = `${i + 1}/${QZ.questions.length}`;
+  $("qzBody").innerHTML = `
+    <div class="qztitle">${esc(QZ.ownerName)}ni qanchalik bilasan? 🧠</div>
+    <div class="dots">${QZ.questions.map((_, k) => `<i class="${k < i ? (QZ.results[k] ? "ok" : "bad") : k === i ? "cur" : ""}"></i>`).join("")}</div>
+    <div class="qcard"><div class="qtext">${esc(q.q)}</div>
+      ${q.options.map((o, k) => `<button class="opt" data-k="${k}"><b>${"ABCD"[k]}</b><span>${esc(o)}</span></button>`).join("")}</div>`;
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => answerQuiz(+b.dataset.k));
+}
+async function answerQuiz(k) {
+  const btns = [...document.querySelectorAll(".opt")]; btns.forEach(b => b.disabled = true);
+  haptic("impactOccurred", "light");
+  let r;
+  try { r = await api("quiz/answer", { quizId: QZ.id, idx: QZ.answers.length, choice: k }); }
+  catch (e) { btns.forEach(b => b.disabled = false); return; }
+  btns[r.correctIdx].classList.add("ok");
+  if (!r.correct) btns[k].classList.add("bad");
+  haptic("notificationOccurred", r.correct ? "success" : "error");
+  r.correct ? chime([784, 1047]) : tone(220, .25, "sine", .08);
+  QZ.answers.push(k); QZ.results.push(r.correct);
+  setTimeout(() => r.done ? quizResult(r.score, r.reward) : quizQuestion(), 1000);
+}
+function quizResult(score, reward) {
+  const total = QZ.questions.length;
+  const [ic, txt] = score === total ? ["🏆", `Siz ${QZ.ownerName}ni juda yaxshi bilar ekansiz!`]
+    : score >= QZ.rewardScore ? ["🎉", `Zoʻr! ${QZ.ownerName}ni yaxshi bilasiz!`]
+    : score >= 2 ? ["🤔", `Yomon emas, lekin ${QZ.ownerName} haqida hali koʻp narsa bilmaysiz.`]
+    : ["😅", `${QZ.ownerName}ni umuman bilmas ekansiz!`];
+  $("qzCount").textContent = "Natija";
+  $("qzBody").innerHTML = `
+    <div style="text-align:center;font-size:72px;margin-top:9vh">${ic}</div>
+    <div class="score">${score}/${total}</div>
+    <p class="qzsub" style="margin-top:10px;font-size:16px;opacity:.9">${esc(txt)}</p>
+    ${reward ? `<div class="reward">🎁 Sovgʻa: +1 qor qoʻshish imkoniyati!</div>` : score < QZ.rewardScore ? `<p class="qzsub" style="margin-top:12px">Sovgʻa uchun kamida ${QZ.rewardScore} ta toʻgʻri javob kerak edi.</p>` : ""}
+    <button class="btn gold" style="margin-top:20px" id="qzAdd">⛄ ${reward ? "Qorni hoziroq qoʻshish" : "Qor odamimga oʻtish"}</button>
+    <button class="btn blue" id="qzOwn">🧠 Oʻz viktorinamni tuzish</button>`;
+  if (reward) { confetti(); chime([523, 659, 784, 1047, 1319], .1); }
+  $("qzAdd").onclick = async () => { closeQuiz(); await load(); if (reward && S && S.me.canAdd) $("add").click(); };
+  $("qzOwn").onclick = async () => { closeQuiz(); await load(); openD("quiz"); if (!S.quiz) startBuilder(); };
+}
+function closeQuiz() { $("qz").classList.remove("on"); }
+$("qzClose").onclick = () => { closeQuiz(); load(); };
+
 /* ---------- boshlash ---------- */
 if (!initData) {
   $("loading").innerHTML = `<div class="ic">⛄</div><p>Bu oʻyin Telegram ichida ochiladi.<br>Botga kirib «Oʻynash» tugmasini bosing.</p>`;
-} else load();
+} else load().then(() => {
+  if (startParam.startsWith("q_")) playQuiz(startParam.slice(2));
+  else if (new URLSearchParams(location.search).get("open") === "quiz") openD("quiz");
+});
 })();
 </script>
 </body>
