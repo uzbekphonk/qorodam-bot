@@ -40,7 +40,9 @@ RULES = (
     + "\n".join(f"• {name} — {limit} kg" for limit, name in game.STAGES) +
     "\n\n👥 <b>Guruhda</b> hamma bitta qor odamni birga yasaydi.\n"
     "👤 <b>Shaxsiy chatda</b> o'z qor odamingiz bo'ladi.\n"
-    f"🤝 Do'st taklif qilsangiz, +{game.REFERRAL_BONUS} kg bonus olasiz."
+    f"🤝 Do'st taklif qilsangiz, +{game.REFERRAL_BONUS} kg va 1 ta qo'shimcha qor qo'shish imkoniyati olasiz.\n"
+    f"🧠 O'zingiz haqingizda 5 savollik viktorina tuzing. Do'stingiz {game.QUIZ_REWARD_SCORE} yoki 5 tasini topsa, "
+    "unga 1 ta qo'shimcha imkoniyat beriladi."
 )
 
 
@@ -99,14 +101,39 @@ def global_top(rows, place: int, my_kg: int) -> str:
 
 def invite(link: str, count: int) -> str:
     return (f"🤝 <b>Do'stlaringizni taklif qiling!</b>\n\n"
-            f"Har bir yangi do'st uchun sizga <b>+{game.REFERRAL_BONUS} kg</b>, do'stingizga esa "
+            f"Har bir yangi do'st uchun sizga <b>+{game.REFERRAL_BONUS} kg</b> va 1 ta qo'shimcha qor qo'shish, do'stingizga esa "
             f"<b>+{game.WELCOME_BONUS} kg</b> sovg'a qor beriladi.\n\n"
             f"Sizning havolangiz:\n{link}\n\n"
             f"👥 Taklif qilganlaringiz: <b>{count}</b> kishi")
 
 
-def referral_reward(name: str, kg: int) -> str:
-    return f"🎉 <b>{esc(name)}</b> sizning havolangiz orqali qo'shildi! Sizga <b>+{game.REFERRAL_BONUS} kg</b> qor. Hozir: {kg} kg"
+def referral_reward(name: str, kg: int, chances: int) -> str:
+    return (f"🎉 <b>{esc(name)}</b> sizning havolangiz orqali o'yinga qo'shildi!\n\n"
+            f"🎁 Sovg'angiz: <b>+{game.REFERRAL_BONUS} kg</b> qor va <b>1 ta qo'shimcha qor qo'shish</b> imkoniyati.\n"
+            f"❄️ Qor odamingiz: {kg} kg · Imkoniyatlar: {chances} ta\n\n"
+            "👇 Tugmani bosing va qorni hoziroq qo'shing!")
+
+
+def bonus_used(res: dict) -> str:
+    r = res["roll"]
+    kind = {"sovga": "🎁 Qorbobo sovg'asi!", "oltin": "✨ Oltin qor!"}.get(r.kind, "❄️ Qor qo'shildi!")
+    left = f"\nYana {res['left']} ta imkoniyatingiz bor." if res["left"] else ""
+    return f"{kind} <b>+{r.total} kg</b>\nQor odamingiz: <b>{res['after']} kg</b> · {game.stage_name(res['after'])}{left}"
+
+
+NO_CHANCES = "Qo'shimcha imkoniyat qolmagan. Do'st taklif qiling yoki do'stingiz viktorinasida 4/5 toping! 🧠"
+
+
+def quiz_result_notice(name: str, score: int, total: int) -> str:
+    if score == total:
+        mood = "Sizni juda yaxshi biladi! 🏆"
+    elif score >= game.QUIZ_REWARD_SCORE:
+        mood = "Yaxshi biladi! 👏"
+    elif score >= 2:
+        mood = "Unchalik emas 🤔"
+    else:
+        mood = "Umuman bilmas ekan 😅"
+    return f"🧠 <b>{esc(name)}</b> viktorinangizga javob berdi: <b>{score}/{total}</b>\n{mood}"
 
 
 def welcome_group() -> str:

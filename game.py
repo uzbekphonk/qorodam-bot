@@ -24,6 +24,8 @@ WELCOME_BONUS = 10       # taklif orqali kelgan yangi o'yinchiga
 MELT_PERCENT = 0.10      # bir kun hech kim qo'shmasa, 10% eriydi
 MELT_MIN = 5             # lekin kamida 5 kg
 MAX_STREAK_BONUS = 5
+QUIZ_SIZE = 5
+QUIZ_REWARD_SCORE = 4   # 5 tadan kamida 4 tasini topsa +1 imkoniyat
 
 
 def today(now: datetime | None = None) -> date:

@@ -14,6 +14,7 @@ from aiogram import Bot
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 
 import game
+import rewards
 import texts
 
 log = logging.getLogger("qorodam.web")
@@ -38,11 +39,12 @@ def decode_group(param: str):
 
 
 class Api:
-    def __init__(self, bot: Bot, db, token: str, bot_username_getter):
+    def __init__(self, bot: Bot, db, token: str, bot_username_getter, webapp_url_getter=lambda: ""):
         self.bot = bot
         self.db = db
         self.token = token
         self.username = bot_username_getter
+        self.webapp_url = webapp_url_getter
         self._member_cache = {}
 
     # ---------- xavfsizlik ----------
@@ -88,24 +90,23 @@ class Api:
         else:
             chat_id, is_group = user.id, False
             await self.db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, day)
-            if is_new and param.startswith("ref_"):
-                await self.referral(user, param)
+            if is_new:
+                ref_id = 0
+                if param.startswith("ref_") and param[4:].isdigit():
+                    ref_id = int(param[4:])
+                elif param.startswith("q_"):  # viktorina havolasi orqali kelgan yangi o'yinchi ham taklif hisoblanadi
+                    quiz = await self.db.get_quiz(param[2:])
+                    ref_id = quiz["owner_id"] if quiz else 0
+                if ref_id:
+                    await rewards.give_referral(self.bot, self.db, user.id, user.first_name, ref_id, self.webapp_url())
         return {"user": user, "chat_id": chat_id, "is_group": is_group, "day": day, "body": body}
 
-    async def referral(self, user, param):
-        try:
-            ref_id = int(param[4:])
-        except ValueError:
-            return
-        if ref_id == user.id or not await self.db.get_user(ref_id) or not await self.db.snowman(ref_id):
-            return
-        await self.db.set_referrer(user.id, ref_id)
-        kg = await self.db.add_bonus(ref_id, game.REFERRAL_BONUS)
-        await self.db.add_bonus(user.id, game.WELCOME_BONUS)
-        try:
-            await self.bot.send_message(ref_id, texts.referral_reward(user.first_name, kg))
-        except Exception:
-            pass
+    async def user_only(self, request):
+        """Viktorina so'rovlari uchun: faqat foydalanuvchini tekshiradi."""
+        body = await request.json()
+        data = self.parse(body.get("initData", ""))
+        await self.db.upsert_user(data.user.id, data.user.first_name, data.user.username, game.today())
+        return data.user, body
 
     # ---------- holat ----------
     async def state(self, ctx):
@@ -114,6 +115,9 @@ class Api:
         kg = sm["kg"]
         mine = await self.db.member(chat_id, user.id)
         added = await self.db.added_today(chat_id, user.id, day)
+        chances = await self.db.chances(user.id)
+        quiz = await self.db.latest_quiz(user.id)
+        quiz_done = len(await self.db.quiz_results(quiz["id"])) if quiz else 0
         streak = 0
         if mine and mine["last_day"] in (day.isoformat(), (day - timedelta(days=1)).isoformat()):
             streak = mine["streak"]
@@ -133,7 +137,8 @@ class Api:
             "stages": [{"kg": k, "name": n} for k, n in game.STAGES],
             "todayCount": count,
             "todayNames": [{"name": r["first_name"] or "Oʻyinchi", "kg": r["amount"]} for r in names],
-            "me": {"name": user.first_name, "addedToday": added, "canAdd": added is None,
+            "me": {"name": user.first_name, "addedToday": added, "canAdd": added is None or chances > 0,
+                   "dailyDone": added is not None, "bonusChances": chances,
                    "waitSec": game.seconds_to_midnight(), "streak": streak,
                    "total": mine["total"] if mine else 0},
             "meltRisk": count == 0 and kg > 0,
@@ -142,8 +147,13 @@ class Api:
             "botUsername": username,
             "groupLink": f"https://t.me/{username}?startgroup=play",
             "invited": await self.db.referral_count(user.id),
-            "rules": {"referral": game.REFERRAL_BONUS, "welcome": game.WELCOME_BONUS},
+            "rules": {"referral": game.REFERRAL_BONUS, "welcome": game.WELCOME_BONUS,
+                      "quizReward": game.QUIZ_REWARD_SCORE, "quizSize": game.QUIZ_SIZE},
+            "quiz": {"id": quiz["id"], "link": self.quiz_link(quiz["id"]), "answered": quiz_done} if quiz else None,
         }
+
+    def quiz_link(self, quiz_id: str) -> str:
+        return f"https://t.me/{self.username()}?startapp=q_{quiz_id}"
 
     # ---------- marshrutlar ----------
     async def h_state(self, request):
@@ -153,6 +163,8 @@ class Api:
     async def h_add(self, request):
         ctx = await self.context(request)
         res = await self.db.add_snow(ctx["chat_id"], ctx["user"].id, ctx["day"])
+        if res is None:  # bugungi qor qo'shilgan — qo'shimcha imkoniyat bo'lsa, o'shani ishlatamiz
+            res = await self.db.use_bonus(ctx["chat_id"], ctx["user"].id)
         st = await self.state(ctx)
         if res is None:
             return web.json_response({"ok": False, "reason": "already", "state": st})
@@ -167,7 +179,80 @@ class Api:
             "ok": True, "state": st,
             "roll": {"base": roll.base, "streakBonus": roll.streak_bonus, "kind": roll.kind, "total": roll.total},
             "streak": res["streak"], "stageUp": res["stage_up"], "before": res["before"], "after": res["after"],
+            "usedBonus": bool(res.get("bonus")),
         })
+
+    # ---------- viktorina ----------
+    @staticmethod
+    def clean_quiz(raw) -> list | None:
+        if not isinstance(raw, list) or len(raw) != game.QUIZ_SIZE:
+            return None
+        out = []
+        for q in raw:
+            if not isinstance(q, dict):
+                return None
+            text = " ".join(str(q.get("q", "")).split())
+            opts = [" ".join(str(o).split()) for o in (q.get("options") or [])]
+            correct = q.get("correct")
+            if not (3 <= len(text) <= 120) or len(opts) != 4 or not all(1 <= len(o) <= 60 for o in opts):
+                return None
+            if len({o.lower() for o in opts}) != 4 or correct not in (0, 1, 2, 3):
+                return None
+            out.append({"q": text, "options": opts, "correct": correct})
+        return out
+
+    async def h_quiz_create(self, request):
+        user, body = await self.user_only(request)
+        questions = self.clean_quiz(body.get("questions"))
+        if questions is None:
+            return web.json_response({"error": "bad_quiz"}, status=400)
+        qid = await self.db.create_quiz(user.id, questions)
+        return web.json_response({"id": qid, "link": self.quiz_link(qid)})
+
+    async def h_quiz_mine(self, request):
+        user, _ = await self.user_only(request)
+        quiz = await self.db.latest_quiz(user.id)
+        if not quiz:
+            return web.json_response({"quiz": None})
+        rows = await self.db.quiz_results(quiz["id"])
+        return web.json_response({"quiz": {
+            "id": quiz["id"], "link": self.quiz_link(quiz["id"]), "questions": quiz["questions"],
+            "results": [{"name": r["first_name"] or "Oʻyinchi", "score": r["score"]} for r in rows],
+        }})
+
+    async def h_quiz_get(self, request):
+        user, body = await self.user_only(request)
+        quiz = await self.db.get_quiz(str(body.get("quizId", ""))[:16])
+        if not quiz:
+            return web.json_response({"error": "not_found"}, status=404)
+        own = quiz["owner_id"] == user.id
+        attempt = None if own else await self.db.get_attempt(quiz["id"], user.id)
+        qs = quiz["questions"]
+        revealed = []  # allaqachon javob berilgan savollarning to'g'ri javoblari
+        if attempt:
+            revealed = [qs[i]["correct"] for i in range(len(attempt["answers"]))]
+        return web.json_response({
+            "id": quiz["id"], "ownerName": quiz["owner_name"], "isOwner": own,
+            "questions": [{"q": q["q"], "options": q["options"]} for q in qs],
+            "attempt": attempt, "revealed": revealed,
+            "rewardScore": game.QUIZ_REWARD_SCORE, "chances": await self.db.chances(user.id),
+        })
+
+    async def h_quiz_answer(self, request):
+        user, body = await self.user_only(request)
+        try:
+            idx, choice = int(body.get("idx")), int(body.get("choice"))
+        except (TypeError, ValueError):
+            return web.json_response({"error": "bad_request"}, status=400)
+        res = await self.db.answer_quiz(str(body.get("quizId", ""))[:16], user.id, idx, choice)
+        if isinstance(res, str):
+            return web.json_response({"error": res}, status=409 if res != "not_found" else 404)
+        if res["done"]:
+            await rewards.notify_quiz_owner(self.bot, res["owner_id"], user.first_name, res["score"], res["total"],
+                                            self.webapp_url())
+        res.pop("owner_id", None)
+        res["chances"] = await self.db.chances(user.id)
+        return web.json_response(res)
 
     async def h_top(self, request):
         ctx = await self.context(request)
@@ -198,5 +283,9 @@ def make_app(api: Api) -> web.Application:
     app.router.add_post("/api/state", api.h_state)
     app.router.add_post("/api/add", api.h_add)
     app.router.add_post("/api/top", api.h_top)
+    app.router.add_post("/api/quiz/create", api.h_quiz_create)
+    app.router.add_post("/api/quiz/mine", api.h_quiz_mine)
+    app.router.add_post("/api/quiz/get", api.h_quiz_get)
+    app.router.add_post("/api/quiz/answer", api.h_quiz_answer)
     app.router.add_static("/static", WEB_DIR)
     return app

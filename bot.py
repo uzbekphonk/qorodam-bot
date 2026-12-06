@@ -19,6 +19,7 @@ import webapi
 
 import game
 import render
+import rewards
 import texts
 from db import DB
 
@@ -132,19 +133,8 @@ async def cmd_start(message: Message, command: CommandObject):
     is_new = await db.upsert_user(user.id, user.first_name, user.username, game.today())
     await ensure(message.chat, user)
     arg = command.args or ""
-    if is_new and arg.startswith("ref_"):
-        try:
-            ref_id = int(arg[4:])
-        except ValueError:
-            ref_id = 0
-        if ref_id and ref_id != user.id and await db.get_user(ref_id) and await db.snowman(ref_id):
-            await db.set_referrer(user.id, ref_id)
-            kg = await db.add_bonus(ref_id, game.REFERRAL_BONUS)
-            await db.add_bonus(user.id, game.WELCOME_BONUS)
-            try:
-                await message.bot.send_message(ref_id, texts.referral_reward(user.first_name, kg))
-            except (TelegramForbiddenError, TelegramBadRequest):
-                pass
+    if is_new and arg.startswith("ref_") and arg[4:].isdigit():
+        if await rewards.give_referral(message.bot, db, user.id, user.first_name, int(arg[4:]), WEBAPP_URL):
             await message.answer(f"🎁 Do'stingiz taklifi uchun sizga +{game.WELCOME_BONUS} kg sovg'a qor!")
     await send_card(message.bot, message.chat.id)
 
@@ -220,6 +210,29 @@ async def cb_add(cb: CallbackQuery):
     if res["stage_up"]:
         sm = await db.snowman(chat.id)
         await cb.bot.send_message(chat.id, texts.stage_up(sm["title"], res["after"]))
+
+
+@router.callback_query(F.data == "bonus")
+async def cb_bonus(cb: CallbackQuery):
+    """Taklif xabaridagi «Qor qo'shish»: qo'shimcha imkoniyat bilan shaxsiy qor odamga qor qo'shadi."""
+    user = cb.from_user
+    await db.upsert_user(user.id, user.first_name, user.username, game.today())
+    await db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, game.today())
+    res = await db.use_bonus(user.id, user.id)
+    if res is None:
+        await cb.answer(texts.NO_CHANCES, show_alert=True)
+        return
+    await cb.answer(texts.roll_toast(res), show_alert=res["roll"].kind != "oddiy")
+    if cb.message:
+        kb = rewards.bonus_keyboard(WEBAPP_URL) if res["left"] else (
+            InlineKeyboardMarkup(inline_keyboard=[[play_button(user.id, False)]]) if WEBAPP_URL else None)
+        try:
+            await cb.message.edit_text((cb.message.html_text or "").split("\n\n👇")[0] + "\n\n" + texts.bonus_used(res),
+                                       reply_markup=kb)
+        except TelegramBadRequest:
+            await cb.message.answer(texts.bonus_used(res), reply_markup=kb)
+    if res["stage_up"]:
+        await cb.bot.send_message(user.id, texts.stage_up(f"{user.first_name}ning qor odami", res["after"]))
 
 
 async def top_text(chat_id: int, group: bool) -> str:
@@ -365,7 +378,7 @@ async def main():
 
     dp = Dispatcher()
     dp.include_router(router)
-    api = webapi.Api(bot, db, token, lambda: BOT_USERNAME)
+    api = webapi.Api(bot, db, token, lambda: BOT_USERNAME, lambda: WEBAPP_URL)
     app = webapi.make_app(api)
     if WEBAPP_URL:
         await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="⛄ Oʻynash", web_app=WebAppInfo(url=WEBAPP_URL)))

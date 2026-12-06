@@ -3,7 +3,9 @@
 DATABASE_URL berilsa — PostgreSQL (Render), aks holda — SQLite fayl (kompyuterda).
 """
 import asyncio
+import json
 import random
+import secrets
 import time
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -23,6 +25,11 @@ CREATE TABLE IF NOT EXISTS members (
 CREATE TABLE IF NOT EXISTS contributions (
     chat_id INTEGER, user_id INTEGER, day TEXT, amount INTEGER, ts REAL,
     PRIMARY KEY (chat_id, user_id, day));
+CREATE TABLE IF NOT EXISTS quizzes (
+    id TEXT PRIMARY KEY, owner_id INTEGER, questions TEXT, created_ts REAL);
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+    quiz_id TEXT, user_id INTEGER, answers TEXT, score INTEGER NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0, ts REAL, PRIMARY KEY (quiz_id, user_id));
 """
 
 PG_SCHEMA = """
@@ -39,6 +46,13 @@ CREATE TABLE IF NOT EXISTS contributions (
     chat_id BIGINT, user_id BIGINT, day TEXT, amount INTEGER, ts DOUBLE PRECISION,
     PRIMARY KEY (chat_id, user_id, day));
 CREATE INDEX IF NOT EXISTS contributions_day ON contributions (chat_id, day);
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bonus_chances INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS quizzes (
+    id TEXT PRIMARY KEY, owner_id BIGINT, questions TEXT, created_ts DOUBLE PRECISION);
+CREATE INDEX IF NOT EXISTS quizzes_owner ON quizzes (owner_id, created_ts);
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+    quiz_id TEXT, user_id BIGINT, answers TEXT, score INTEGER NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0, ts DOUBLE PRECISION, PRIMARY KEY (quiz_id, user_id));
 """
 
 
@@ -66,10 +80,12 @@ class _Sqlite:
         self.conn.row_factory = aiosqlite.Row
         await self.conn.execute("PRAGMA journal_mode=WAL")
         await self.conn.executescript(SQLITE_SCHEMA)
-        try:  # eski bazalar uchun yangi ustun
-            await self.conn.execute("ALTER TABLE contributions ADD COLUMN ts REAL")
-        except Exception:
-            pass
+        for alter in ("ALTER TABLE contributions ADD COLUMN ts REAL",
+                      "ALTER TABLE users ADD COLUMN bonus_chances INTEGER NOT NULL DEFAULT 0"):
+            try:  # eski bazalar uchun yangi ustunlar
+                await self.conn.execute(alter)
+            except Exception:
+                pass
         await self.conn.commit()
 
     @asynccontextmanager
@@ -271,6 +287,105 @@ class DB:
     async def place_of(self, chat_id: int) -> int:
         return (await self._one(
             "SELECT 1 + COUNT(*) AS p FROM snowmen WHERE kg > (SELECT kg FROM snowmen WHERE chat_id=?)", chat_id))["p"]
+
+    # ---------- qo'shimcha imkoniyatlar ----------
+    async def add_chances(self, user_id: int, n: int = 1) -> int:
+        async with self.w() as s:
+            await s.run("UPDATE users SET bonus_chances=bonus_chances+? WHERE user_id=?", n, user_id)
+            row = await s.one("SELECT bonus_chances FROM users WHERE user_id=?", user_id)
+            return row["bonus_chances"] if row else 0
+
+    async def chances(self, user_id: int) -> int:
+        row = await self._one("SELECT bonus_chances FROM users WHERE user_id=?", user_id)
+        return row["bonus_chances"] if row else 0
+
+    async def use_bonus(self, chat_id: int, user_id: int, rng: random.Random | None = None):
+        """Qo'shimcha imkoniyat bilan qor qo'shadi (kunlik limitdan tashqari). Imkoniyat yo'q bo'lsa None."""
+        async with self.w() as s:
+            u = await s.one("SELECT bonus_chances FROM users WHERE user_id=?", user_id)
+            if not u or u["bonus_chances"] <= 0:
+                return None
+            sm = await s.one("SELECT kg FROM snowmen WHERE chat_id=?", chat_id)
+            if sm is None:
+                return None
+            roll = game.roll_snow(1, rng)
+            before, after = sm["kg"], sm["kg"] + roll.total
+            await s.run("UPDATE users SET bonus_chances=bonus_chances-1 WHERE user_id=?", user_id)
+            await s.run(
+                """INSERT INTO members(chat_id, user_id, total, streak, last_day) VALUES(?,?,?,0,NULL)
+                   ON CONFLICT(chat_id, user_id) DO UPDATE SET total=members.total+excluded.total""",
+                chat_id, user_id, roll.total)
+            await s.run("UPDATE snowmen SET kg=?, best_kg=MAX(best_kg, ?) WHERE chat_id=?", after, after, chat_id)
+            return {"roll": roll, "streak": 0, "before": before, "after": after, "bonus": True,
+                    "left": u["bonus_chances"] - 1,
+                    "stage_up": game.stage_index(after) > game.stage_index(before)}
+
+    # ---------- viktorina ----------
+    async def create_quiz(self, owner_id: int, questions: list) -> str:
+        qid = secrets.token_hex(4)
+        async with self.w() as s:
+            await s.run("INSERT INTO quizzes(id, owner_id, questions, created_ts) VALUES(?,?,?,?)",
+                        qid, owner_id, json.dumps(questions, ensure_ascii=False), time.time())
+        return qid
+
+    async def get_quiz(self, quiz_id: str):
+        row = await self._one(
+            """SELECT q.id, q.owner_id, q.questions, u.first_name AS owner_name FROM quizzes q
+               LEFT JOIN users u ON u.user_id=q.owner_id WHERE q.id=?""", quiz_id)
+        if not row:
+            return None
+        return {"id": row["id"], "owner_id": row["owner_id"], "owner_name": row["owner_name"] or "Do'stingiz",
+                "questions": json.loads(row["questions"])}
+
+    async def latest_quiz(self, owner_id: int):
+        row = await self._one("SELECT id FROM quizzes WHERE owner_id=? ORDER BY created_ts DESC LIMIT 1", owner_id)
+        return await self.get_quiz(row["id"]) if row else None
+
+    async def quiz_results(self, quiz_id: str):
+        return await self._all(
+            """SELECT a.user_id, a.score, a.done, u.first_name FROM quiz_attempts a
+               LEFT JOIN users u ON u.user_id=a.user_id WHERE a.quiz_id=? AND a.done=1
+               ORDER BY a.score DESC, a.ts""", quiz_id)
+
+    async def get_attempt(self, quiz_id: str, user_id: int):
+        row = await self._one("SELECT answers, score, done FROM quiz_attempts WHERE quiz_id=? AND user_id=?",
+                              quiz_id, user_id)
+        if not row:
+            return None
+        return {"answers": json.loads(row["answers"]), "score": row["score"], "done": bool(row["done"])}
+
+    async def answer_quiz(self, quiz_id: str, user_id: int, idx: int, choice: int):
+        """Bitta javobni saqlaydi. Natija: dict yoki xato satri."""
+        async with self.w() as s:
+            q = await s.one("SELECT owner_id, questions FROM quizzes WHERE id=?", quiz_id)
+            if not q:
+                return "not_found"
+            if q["owner_id"] == user_id:
+                return "own_quiz"
+            questions = json.loads(q["questions"])
+            a = await s.one("SELECT answers, score, done FROM quiz_attempts WHERE quiz_id=? AND user_id=?",
+                            quiz_id, user_id)
+            answers = json.loads(a["answers"]) if a else []
+            if a and a["done"]:
+                return "already_done"
+            if idx != len(answers) or not (0 <= idx < len(questions)) or choice not in (0, 1, 2, 3):
+                return "bad_order"
+            correct_idx = questions[idx]["correct"]
+            ok = choice == correct_idx
+            answers.append(choice)
+            score = (a["score"] if a else 0) + int(ok)
+            done = len(answers) == len(questions)
+            if a:
+                await s.run("UPDATE quiz_attempts SET answers=?, score=?, done=?, ts=? WHERE quiz_id=? AND user_id=?",
+                            json.dumps(answers), score, int(done), time.time(), quiz_id, user_id)
+            else:
+                await s.run("INSERT INTO quiz_attempts(quiz_id, user_id, answers, score, done, ts) VALUES(?,?,?,?,?,?)",
+                            quiz_id, user_id, json.dumps(answers), score, int(done), time.time())
+            reward = done and score >= game.QUIZ_REWARD_SCORE
+            if reward:
+                await s.run("UPDATE users SET bonus_chances=bonus_chances+1 WHERE user_id=?", user_id)
+            return {"correct": ok, "correctIdx": correct_idx, "score": score, "done": done,
+                    "reward": reward, "total": len(questions), "owner_id": q["owner_id"]}
 
     # ---------- erish ----------
     async def run_melt(self, day: date):
