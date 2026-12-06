@@ -1,0 +1,105 @@
+"""Qor odam o'yinining qoidalari: bosqichlar, qor miqdori, erish.
+
+Bu faylda Telegram ham, ma'lumotlar bazasi ham yo'q, shuning uchun uni alohida sinash oson.
+"""
+import random
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone, date
+
+# O'zbekistonda yozgi vaqt yo'q, shuning uchun doimiy UTC+5
+TZ = timezone(timedelta(hours=5))
+
+# (kg chegarasi, nomi)
+STAGES = [
+    (0, "Qor boʻlagi"),
+    (30, "Kichkina qor odam"),
+    (100, "Qor odam"),
+    (250, "Katta qor odam"),
+    (500, "Qor qalʼasi"),
+    (1000, "Qor saroyi"),
+]
+
+REFERRAL_BONUS = 20      # do'st taklif qilgan odamga
+WELCOME_BONUS = 10       # taklif orqali kelgan yangi o'yinchiga
+MELT_PERCENT = 0.10      # bir kun hech kim qo'shmasa, 10% eriydi
+MELT_MIN = 5             # lekin kamida 5 kg
+MAX_STREAK_BONUS = 5
+
+
+def today(now: datetime | None = None) -> date:
+    return (now or datetime.now(TZ)).astimezone(TZ).date()
+
+
+def seconds_to_midnight(now: datetime | None = None) -> int:
+    now = (now or datetime.now(TZ)).astimezone(TZ)
+    tomorrow = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), TZ)
+    return int((tomorrow - now).total_seconds())
+
+
+def human_wait(seconds: int) -> str:
+    h, m = seconds // 3600, (seconds % 3600) // 60
+    if h:
+        return f"{h} soat {m} daqiqa"
+    return f"{max(m, 1)} daqiqa"
+
+
+def stage_index(kg: int) -> int:
+    idx = 0
+    for i, (limit, _) in enumerate(STAGES):
+        if kg >= limit:
+            idx = i
+    return idx
+
+
+def stage_name(kg: int) -> str:
+    return STAGES[stage_index(kg)][1]
+
+
+def next_stage(kg: int):
+    """(keyingi bosqich nomi, yana necha kg kerak) yoki oxirgi bosqichda None."""
+    i = stage_index(kg)
+    if i + 1 >= len(STAGES):
+        return None
+    limit, name = STAGES[i + 1]
+    return name, limit - kg
+
+
+def stage_progress(kg: int) -> float:
+    i = stage_index(kg)
+    if i + 1 >= len(STAGES):
+        return 1.0
+    lo, hi = STAGES[i][0], STAGES[i + 1][0]
+    return (kg - lo) / (hi - lo)
+
+
+@dataclass
+class Roll:
+    base: int
+    streak_bonus: int
+    kind: str          # "oddiy", "oltin", "sovga"
+    total: int
+
+
+def roll_snow(streak: int, rng: random.Random | None = None) -> Roll:
+    """Bir marta qor qo'shganda qancha qor tushishini aniqlaydi.
+
+    streak — ketma-ket necha kun qo'shgani (bugungisi bilan birga).
+    """
+    rng = rng or random
+    base = rng.randint(3, 10)
+    r = rng.random()
+    kind = "oddiy"
+    if r < 0.03:
+        kind = "sovga"     # Qorbobo sovg'asi
+        base += 25
+    elif r < 0.13:
+        kind = "oltin"     # oltin qor — ikki baravar
+        base *= 2
+    streak_bonus = min(max(streak - 1, 0), MAX_STREAK_BONUS)
+    return Roll(base, streak_bonus, kind, base + streak_bonus)
+
+
+def melt_amount(kg: int) -> int:
+    if kg <= 0:
+        return 0
+    return min(kg, max(MELT_MIN, round(kg * MELT_PERCENT)))
