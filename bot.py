@@ -196,6 +196,99 @@ async def cmd_help(message: Message):
     await message.answer(texts.RULES)
 
 
+# ---------- e'lon (faqat admin) ----------
+ANN_DIR = os.path.join(BASE, "announcements")
+BROADCAST = {"running": False}
+
+
+def admin_ids() -> set:
+    return {int(x) for x in os.environ.get("ADMIN_IDS", "").replace(" ", "").split(",") if x.lstrip("-").isdigit()}
+
+
+def is_admin(user_id: int) -> bool:
+    return user_id in admin_ids()
+
+
+def post_parts():
+    with open(os.path.join(ANN_DIR, "post.html"), encoding="utf-8") as f:
+        caption = f.read().strip()
+    with open(os.path.join(ANN_DIR, "post.png"), "rb") as f:
+        photo = f.read()
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Oʻynash", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
+        if WEBAPP_URL else None
+    return photo, caption, kb
+
+
+@router.message(Command("id"))
+async def cmd_id(message: Message):
+    await message.answer(f"🆔 Sizning Telegram ID: <code>{message.from_user.id}</code>")
+
+
+@router.message(Command("post"))
+async def cmd_post(message: Message):
+    if is_group(message.chat) or not is_admin(message.from_user.id):
+        return
+    photo, caption, kb = post_parts()
+    await message.answer_photo(BufferedInputFile(photo, "post.png"), caption=caption, reply_markup=kb)
+    n = len(await db.all_user_ids())
+    confirm = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=f"✅ Hammaga yuborish ({n})", callback_data="bc_go"),
+        InlineKeyboardButton(text="❌ Bekor", callback_data="bc_no")]])
+    await message.answer(f"👆 Post shunday ko'rinadi.\nBotdagi <b>{n} ta</b> foydalanuvchiga yuborilsinmi?", reply_markup=confirm)
+
+
+@router.callback_query(F.data == "bc_no")
+async def cb_bc_no(cb: CallbackQuery):
+    await cb.answer("Bekor qilindi")
+    await cb.message.edit_text("❌ Post yuborilmadi.")
+
+
+@router.callback_query(F.data == "bc_go")
+async def cb_bc_go(cb: CallbackQuery):
+    if not is_admin(cb.from_user.id):
+        await cb.answer()
+        return
+    if BROADCAST["running"]:
+        await cb.answer("Post hozir yuborilmoqda…", show_alert=True)
+        return
+    BROADCAST["running"] = True
+    await cb.answer("Yuborish boshlandi")
+    await cb.message.edit_text("⏳ Post yuborilmoqda… Tugagach natijani yozaman.")
+    asyncio.create_task(broadcast(cb.bot, cb.from_user.id))
+
+
+async def broadcast(bot: Bot, admin_id: int) -> dict:
+    """Postni barcha foydalanuvchilarga yuboradi (sekundiga ~20 ta, Telegram cheklovi ichida)."""
+    stats = {"ok": 0, "blocked": 0, "failed": 0}
+    try:
+        photo, caption, kb = post_parts()
+        file_id = None
+        for uid in await db.all_user_ids():
+            for _ in range(3):
+                try:
+                    media = file_id or BufferedInputFile(photo, "post.png")
+                    msg = await bot.send_photo(uid, media, caption=caption, reply_markup=kb)
+                    if file_id is None and msg.photo:
+                        file_id = msg.photo[-1].file_id   # rasmni qayta yuklamaslik uchun
+                    stats["ok"] += 1
+                    break
+                except TelegramRetryAfter as e:
+                    await asyncio.sleep(e.retry_after + 1)
+                except TelegramForbiddenError:
+                    stats["blocked"] += 1
+                    break
+                except Exception as e:
+                    log.info("post yuborilmadi %s: %s", uid, e)
+                    stats["failed"] += 1
+                    break
+            await asyncio.sleep(0.05)
+        await bot.send_message(admin_id, f"✅ Post yuborildi: <b>{stats['ok']}</b> ta\n"
+                                         f"🚫 Botni bloklagan: {stats['blocked']} ta\n⚠️ Boshqa xato: {stats['failed']} ta")
+    finally:
+        BROADCAST["running"] = False
+    return stats
+
+
 @router.message(Command("eslatma"))
 async def cmd_notify(message: Message):
     await db.upsert_user(message.from_user.id, message.from_user.first_name, message.from_user.username, game.today())

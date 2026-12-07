@@ -213,6 +213,9 @@ class DB:
                         user_id, first_name, username, day.isoformat())
             return True
 
+    async def all_user_ids(self) -> list:
+        return [r["user_id"] for r in await self._all("SELECT user_id FROM users ORDER BY user_id")]
+
     async def get_user(self, user_id: int):
         return await self._one("SELECT * FROM users WHERE user_id=?", user_id)
 

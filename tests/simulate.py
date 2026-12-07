@@ -37,6 +37,7 @@ class FakeTelegram(BaseSession):
         self.calls = []
         self.msg_id = 100
         self.photos = 0
+        self.blocked = set()
 
     def _msg(self, chat_id, photo=False, text=None, caption=None):
         self.msg_id += 1
@@ -61,7 +62,13 @@ class FakeTelegram(BaseSession):
         if isinstance(method, AnswerCallbackQuery):
             self.calls.append(("toast", method.text, method.show_alert))
             return True
+        if getattr(method, "chat_id", None) in self.blocked:
+            from aiogram.exceptions import TelegramForbiddenError
+            raise TelegramForbiddenError(method=method, message="Forbidden: bot was blocked by the user")
         if isinstance(method, SendPhoto):
+            if isinstance(method.photo, str):   # file_id orqali qayta yuborish
+                self.calls.append(("photo", method.chat_id, method.caption, "file_id"))
+                return self._msg(method.chat_id, photo=True, caption=method.caption)
             path = self._save(method.photo.data)
             self.calls.append(("photo", method.chat_id, method.caption, path))
             return self._msg(method.chat_id, photo=True, caption=method.caption)
@@ -312,6 +319,32 @@ async def main():
     game.is_quiet = real_quiet
     app.WEBAPP_URL = ""
     session.take()
+
+    print("\n10c) Yangiliklar postini hammaga yuborish (faqat admin)")
+    os.environ["ADMIN_IDS"] = str(ali.id)
+    app.WEBAPP_URL = "https://qorodam.example"
+    c = await do(msg_update(pchat(vali), vali, "/post"))
+    check(not c, "Oddiy foydalanuvchi /post buyrug'ini ishlata olmaydi")
+    c = await do(msg_update(pchat(ali), ali, "/post"))
+    total_users = len(await app.db.all_user_ids())
+    check(any(x[0] == "photo" and "yangilandi" in (x[2] or "") for x in c), "Adminga post namunasi (rasm + matn) keldi")
+    check(any(x[0] == "text" and f"{total_users} ta" in x[2] and "bc_go" in x[3] for x in c),
+          f"Tasdiqlash so'raldi: {total_users} ta foydalanuvchi, «Hammaga yuborish» tugmasi")
+    session.blocked = {malika.id}
+    await do(cb_update(pchat(ali), ali, "bc_go", photo=False))
+    for _ in range(40):
+        await asyncio.sleep(0.25)
+        if not app.BROADCAST["running"]:
+            break
+    sent = session.take()
+    got = {x[1] for x in sent if x[0] == "photo"}
+    report = next((x[2] for x in sent if x[0] == "text" and "Post yuborildi" in x[2]), "")
+    check(len(got) == total_users - 1 and malika.id not in got, f"Post {len(got)} ta foydalanuvchiga yetib bordi")
+    check(f"<b>{total_users - 1}</b>" in report and "bloklagan: 1" in report, "Adminga natija hisoboti keldi (1 ta bloklagan)")
+    check(sum(1 for x in sent if x[0] == "photo" and x[3] == "file_id") == total_users - 2, "Rasm bir marta yuklanib, keyin qayta ishlatildi")
+    session.blocked = set()
+    del os.environ["ADMIN_IDS"]
+    app.WEBAPP_URL = ""
 
     print("\n11) Bosqichlar va yangi bosqich e'loni")
     await app.db.add_bonus(malika.id, 0) if await app.db.snowman(malika.id) else None
