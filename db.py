@@ -216,6 +216,23 @@ class DB:
     async def all_user_ids(self) -> list:
         return [r["user_id"] for r in await self._all("SELECT user_id FROM users ORDER BY user_id")]
 
+    async def stats(self, today: str, week_ago: str) -> dict:
+        q = lambda sql, *a: self._one(sql, *a)
+        r = {}
+        r["users"] = (await q("SELECT COUNT(*) AS c FROM users"))["c"]
+        r["new_today"] = (await q("SELECT COUNT(*) AS c FROM users WHERE created_day=?", today))["c"]
+        r["new_week"] = (await q("SELECT COUNT(*) AS c FROM users WHERE created_day>=?", week_ago))["c"]
+        r["referred"] = (await q("SELECT COUNT(*) AS c FROM users WHERE referred_by IS NOT NULL"))["c"]
+        r["groups"] = (await q("SELECT COUNT(*) AS c FROM snowmen WHERE is_group=1"))["c"]
+        r["kg_total"] = (await q("SELECT COALESCE(SUM(kg),0) AS c FROM snowmen"))["c"]
+        r["adds_total"] = (await q("SELECT COUNT(*) AS c FROM adds"))["c"]
+        r["adds_today"] = (await q("SELECT COUNT(*) AS c FROM adds WHERE day=?", today))["c"]
+        r["active_today"] = (await q("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE day=?", today))["c"]
+        r["active_week"] = (await q("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE day>=?", week_ago))["c"]
+        r["quizzes"] = (await q("SELECT COUNT(*) AS c FROM quizzes"))["c"]
+        r["attempts"] = (await q("SELECT COUNT(*) AS c FROM quiz_attempts WHERE done=1"))["c"]
+        return r
+
     async def get_user(self, user_id: int):
         return await self._one("SELECT * FROM users WHERE user_id=?", user_id)
 

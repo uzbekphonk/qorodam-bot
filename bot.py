@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import logging
 import os
+from datetime import timedelta
 from urllib.parse import quote
 
 from aiogram import Bot, Dispatcher, F, Router
@@ -222,6 +223,24 @@ def post_parts():
 @router.message(Command("id"))
 async def cmd_id(message: Message):
     await message.answer(f"🆔 Sizning Telegram ID: <code>{message.from_user.id}</code>")
+
+
+@router.message(Command("stat"))
+async def cmd_stat(message: Message):
+    if is_group(message.chat) or not is_admin(message.from_user.id):
+        return
+    t = game.today()
+    r = await db.stats(t.isoformat(), (t - timedelta(days=6)).isoformat())
+    await message.answer(
+        "📊 <b>Bot statistikasi</b>\n\n"
+        f"👥 Foydalanuvchilar: <b>{r['users']}</b>\n"
+        f"🆕 Bugun: <b>+{r['new_today']}</b> · 7 kunda: <b>+{r['new_week']}</b>\n"
+        f"🔗 Referal orqali kelgan: <b>{r['referred']}</b>\n"
+        f"👥 Guruhlar: <b>{r['groups']}</b>\n\n"
+        f"❄️ Bugun qor qo'shgan: <b>{r['active_today']}</b> kishi ({r['adds_today']} marta)\n"
+        f"📅 7 kunda faol: <b>{r['active_week']}</b> kishi\n"
+        f"⛄ Jami qo'shilgan: <b>{r['adds_total']}</b> marta · {r['kg_total']} kg\n\n"
+        f"🧠 Viktorinalar: <b>{r['quizzes']}</b> · yechilgan: <b>{r['attempts']}</b>")
 
 
 @router.message(Command("post"))
