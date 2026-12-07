@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS contributions (
     PRIMARY KEY (chat_id, user_id, day));
 CREATE TABLE IF NOT EXISTS quizzes (
     id TEXT PRIMARY KEY, owner_id INTEGER, questions TEXT, created_ts REAL);
+CREATE TABLE IF NOT EXISTS adds (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, user_id INTEGER, day TEXT, amount INTEGER, ts REAL);
+CREATE INDEX IF NOT EXISTS adds_day ON adds (chat_id, day);
 CREATE TABLE IF NOT EXISTS quiz_attempts (
     quiz_id TEXT, user_id INTEGER, answers TEXT, score INTEGER NOT NULL DEFAULT 0,
     done INTEGER NOT NULL DEFAULT 0, ts REAL, PRIMARY KEY (quiz_id, user_id));
@@ -53,7 +56,17 @@ CREATE INDEX IF NOT EXISTS quizzes_owner ON quizzes (owner_id, created_ts);
 CREATE TABLE IF NOT EXISTS quiz_attempts (
     quiz_id TEXT, user_id BIGINT, answers TEXT, score INTEGER NOT NULL DEFAULT 0,
     done INTEGER NOT NULL DEFAULT 0, ts DOUBLE PRECISION, PRIMARY KEY (quiz_id, user_id));
+CREATE TABLE IF NOT EXISTS adds (
+    id BIGSERIAL PRIMARY KEY, chat_id BIGINT, user_id BIGINT, day TEXT, amount INTEGER, ts DOUBLE PRECISION);
+CREATE INDEX IF NOT EXISTS adds_day ON adds (chat_id, day);
+ALTER TABLE members ADD COLUMN IF NOT EXISTS last_ts DOUBLE PRECISION;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS notified INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS notify INTEGER NOT NULL DEFAULT 1;
 """
+
+# eski kunlik jadvaldan (contributions) yangi jadvalga (adds) bir martalik ko'chirish
+MIGRATE_ADDS = """INSERT INTO adds(chat_id, user_id, day, amount, ts)
+    SELECT chat_id, user_id, day, amount, COALESCE(ts, 0) FROM contributions"""
 
 
 # ---------- ikki xil baza uchun bir xil interfeys ----------
@@ -81,11 +94,18 @@ class _Sqlite:
         await self.conn.execute("PRAGMA journal_mode=WAL")
         await self.conn.executescript(SQLITE_SCHEMA)
         for alter in ("ALTER TABLE contributions ADD COLUMN ts REAL",
-                      "ALTER TABLE users ADD COLUMN bonus_chances INTEGER NOT NULL DEFAULT 0"):
+                      "ALTER TABLE users ADD COLUMN bonus_chances INTEGER NOT NULL DEFAULT 0",
+                      "ALTER TABLE members ADD COLUMN last_ts REAL",
+                      "ALTER TABLE members ADD COLUMN notified INTEGER NOT NULL DEFAULT 1",
+                      "ALTER TABLE users ADD COLUMN notify INTEGER NOT NULL DEFAULT 1"):
             try:  # eski bazalar uchun yangi ustunlar
                 await self.conn.execute(alter)
             except Exception:
                 pass
+        cur = await self.conn.execute("SELECT (SELECT COUNT(*) FROM adds), (SELECT COUNT(*) FROM contributions)")
+        n_adds, n_old = await cur.fetchone()
+        if n_adds == 0 and n_old > 0:
+            await self.conn.execute(MIGRATE_ADDS)
         await self.conn.commit()
 
     @asynccontextmanager
@@ -136,6 +156,10 @@ class _Pg:
         self.pool = await asyncpg.create_pool(url, min_size=1, max_size=4, command_timeout=30)
         async with self.pool.acquire() as c:
             await c.execute(PG_SCHEMA)
+            n_adds = await c.fetchval("SELECT COUNT(*) FROM adds")
+            n_old = await c.fetchval("SELECT COUNT(*) FROM contributions")
+            if n_adds == 0 and n_old > 0:
+                await c.execute(MIGRATE_ADDS)
 
     @asynccontextmanager
     async def session(self, write=False):
@@ -229,49 +253,78 @@ class DB:
 
     async def migrate_chat(self, old_id: int, new_id: int):
         async with self.w() as s:
-            for table in ("snowmen", "members", "contributions"):
+            for table in ("snowmen", "members", "adds"):
                 await s.run(f"UPDATE OR IGNORE {table} SET chat_id=? WHERE chat_id=?", new_id, old_id)
 
     # ---------- qor qo'shish ----------
-    async def add_snow(self, chat_id: int, user_id: int, day: date, rng: random.Random | None = None):
-        """Bugun qo'shmagan bo'lsa qor qo'shadi. Qo'shgan bo'lsa None qaytaradi."""
+    async def add_snow(self, chat_id: int, user_id: int, day: date, rng: random.Random | None = None,
+                       now: float | None = None):
+        """Qor qo'shadi, agar oxirgi qo'shishdan beri 2 soat o'tgan bo'lsa. Aks holda None."""
+        now = time.time() if now is None else now
         async with self.w() as s:
-            if await s.one("SELECT amount FROM contributions WHERE chat_id=? AND user_id=? AND day=?",
-                           chat_id, user_id, day.isoformat()):
+            m = await s.one("SELECT streak, last_day, last_ts FROM members WHERE chat_id=? AND user_id=?", chat_id, user_id)
+            if m and game.cooldown_left(m["last_ts"], now) > 0:
                 return None
-            m = await s.one("SELECT streak, last_day FROM members WHERE chat_id=? AND user_id=?", chat_id, user_id)
             yesterday = (day - timedelta(days=1)).isoformat()
-            streak = (m["streak"] + 1) if (m and m["last_day"] == yesterday) else 1
-            roll = game.roll_snow(streak, rng)
+            first_today = not m or m["last_day"] != day.isoformat()
+            if first_today:  # ketma-ket kunlar faqat kunning birinchi qorida hisoblanadi
+                streak = (m["streak"] + 1) if (m and m["last_day"] == yesterday) else 1
+            else:
+                streak = m["streak"]
+            roll = game.roll_snow(streak if first_today else 1, rng)
             before = (await s.one("SELECT kg FROM snowmen WHERE chat_id=?", chat_id))["kg"]
             after = before + roll.total
-            await s.run("INSERT INTO contributions(chat_id, user_id, day, amount, ts) VALUES(?,?,?,?,?)",
-                        chat_id, user_id, day.isoformat(), roll.total, time.time())
+            await s.run("INSERT INTO adds(chat_id, user_id, day, amount, ts) VALUES(?,?,?,?,?)",
+                        chat_id, user_id, day.isoformat(), roll.total, now)
             await s.run(
-                """INSERT INTO members(chat_id, user_id, total, streak, last_day) VALUES(?,?,?,?,?)
+                """INSERT INTO members(chat_id, user_id, total, streak, last_day, last_ts, notified) VALUES(?,?,?,?,?,?,0)
                    ON CONFLICT(chat_id, user_id) DO UPDATE SET total=members.total+excluded.total,
-                   streak=excluded.streak, last_day=excluded.last_day""",
-                chat_id, user_id, roll.total, streak, day.isoformat())
+                   streak=excluded.streak, last_day=excluded.last_day, last_ts=excluded.last_ts, notified=0""",
+                chat_id, user_id, roll.total, streak, day.isoformat(), now)
             await s.run("UPDATE snowmen SET kg=?, best_kg=MAX(best_kg, ?) WHERE chat_id=?", after, after, chat_id)
             return {"roll": roll, "streak": streak, "before": before, "after": after,
                     "stage_up": game.stage_index(after) > game.stage_index(before)}
+
+    async def wait_left(self, chat_id: int, user_id: int, now: float | None = None) -> int:
+        row = await self._one("SELECT last_ts FROM members WHERE chat_id=? AND user_id=?", chat_id, user_id)
+        return game.cooldown_left(row["last_ts"] if row else None, time.time() if now is None else now)
+
+    async def my_today(self, chat_id: int, user_id: int, day: date) -> int:
+        row = await self._one("SELECT COALESCE(SUM(amount), 0) AS s FROM adds WHERE chat_id=? AND user_id=? AND day=?",
+                              chat_id, user_id, day.isoformat())
+        return row["s"]
+
+    # ---------- eslatmalar ----------
+    async def due_reminders(self, now: float | None = None, limit: int = 200):
+        """Qor qo'shish vaqti kelgan, hali eslatilmagan o'yinchilar."""
+        now = time.time() if now is None else now
+        return await self._all(
+            """SELECT m.chat_id, m.user_id, s.title, s.is_group, u.first_name FROM members m
+               JOIN users u ON u.user_id=m.user_id JOIN snowmen s ON s.chat_id=m.chat_id
+               WHERE m.notified=0 AND m.last_ts IS NOT NULL AND m.last_ts <= ? AND u.notify=1 AND s.active=1
+               ORDER BY m.last_ts LIMIT ?""", now - game.COOLDOWN, limit)
+
+    async def mark_notified(self, pairs):
+        async with self.w() as s:
+            for chat_id, user_id in pairs:
+                await s.run("UPDATE members SET notified=1 WHERE chat_id=? AND user_id=?", chat_id, user_id)
+
+    async def set_notify(self, user_id: int, on: bool):
+        async with self.w() as s:
+            await s.run("UPDATE users SET notify=? WHERE user_id=?", int(on), user_id)
 
     async def member(self, chat_id: int, user_id: int):
         return await self._one("SELECT total, streak, last_day FROM members WHERE chat_id=? AND user_id=?",
                                chat_id, user_id)
 
-    async def added_today(self, chat_id: int, user_id: int, day: date):
-        row = await self._one("SELECT amount FROM contributions WHERE chat_id=? AND user_id=? AND day=?",
-                              chat_id, user_id, day.isoformat())
-        return row["amount"] if row else None
-
     async def today_names(self, chat_id: int, day: date, limit: int = 8):
         return await self._all(
-            """SELECT u.first_name, c.amount FROM contributions c LEFT JOIN users u ON u.user_id=c.user_id
-               WHERE c.chat_id=? AND c.day=? ORDER BY c.ts DESC LIMIT ?""", chat_id, day.isoformat(), limit)
+            """SELECT u.first_name, SUM(c.amount) AS amount, MAX(c.ts) AS t FROM adds c
+               LEFT JOIN users u ON u.user_id=c.user_id WHERE c.chat_id=? AND c.day=?
+               GROUP BY c.user_id, u.first_name ORDER BY t DESC LIMIT ?""", chat_id, day.isoformat(), limit)
 
     async def today_contributors(self, chat_id: int, day: date) -> int:
-        return (await self._one("SELECT COUNT(*) AS c FROM contributions WHERE chat_id=? AND day=?",
+        return (await self._one("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE chat_id=? AND day=?",
                                 chat_id, day.isoformat()))["c"]
 
     async def top_members(self, chat_id: int, limit: int = 10):
@@ -337,13 +390,18 @@ class DB:
         return {"id": row["id"], "owner_id": row["owner_id"], "owner_name": row["owner_name"] or "Do'stingiz",
                 "questions": json.loads(row["questions"])}
 
+    async def all_quizzes(self, owner_id: int, limit: int = 30):
+        rows = await self._all("SELECT id, questions, created_ts FROM quizzes WHERE owner_id=? ORDER BY created_ts DESC LIMIT ?",
+                               owner_id, limit)
+        return [{"id": r["id"], "questions": json.loads(r["questions"]), "created_ts": r["created_ts"]} for r in rows]
+
     async def latest_quiz(self, owner_id: int):
         row = await self._one("SELECT id FROM quizzes WHERE owner_id=? ORDER BY created_ts DESC LIMIT 1", owner_id)
         return await self.get_quiz(row["id"]) if row else None
 
     async def quiz_results(self, quiz_id: str):
         return await self._all(
-            """SELECT a.user_id, a.score, a.done, u.first_name FROM quiz_attempts a
+            """SELECT a.user_id, a.score, a.done, a.answers, u.first_name FROM quiz_attempts a
                LEFT JOIN users u ON u.user_id=a.user_id WHERE a.quiz_id=? AND a.done=1
                ORDER BY a.score DESC, a.ts""", quiz_id)
 
@@ -381,7 +439,7 @@ class DB:
             else:
                 await s.run("INSERT INTO quiz_attempts(quiz_id, user_id, answers, score, done, ts) VALUES(?,?,?,?,?,?)",
                             quiz_id, user_id, json.dumps(answers), score, int(done), time.time())
-            reward = done and score >= game.QUIZ_REWARD_SCORE
+            reward = done and score >= game.quiz_reward_needed(len(questions))
             if reward:
                 await s.run("UPDATE users SET bonus_chances=bonus_chances+1 WHERE user_id=?", user_id)
             return {"correct": ok, "correctIdx": correct_idx, "score": score, "done": done,
@@ -391,7 +449,7 @@ class DB:
     async def run_melt(self, day: date):
         """Yangi kun boshlanganda: kecha hech kim qo'shmagan qor odamlar eriydi.
 
-        Har qor odam uchun kuniga faqat bir marta ishlaydi (bot uxlab qolgan kunlar ham hisoblanadi).
+        Har qor odam uchun kuniga faqat bir marta tekshiriladi (bot uxlab qolgan kunlar ham hisoblanadi).
         """
         melted = []
         async with self.w() as s:
@@ -401,7 +459,7 @@ class DB:
                 kg, lost = r["kg"], 0
                 d = date.fromisoformat(r["last_melt_day"])
                 while d < day:
-                    c = await s.one("SELECT COUNT(*) AS c FROM contributions WHERE chat_id=? AND day=?",
+                    c = await s.one("SELECT COUNT(*) AS c FROM adds WHERE chat_id=? AND day=?",
                                     r["chat_id"], d.isoformat())
                     if c["c"] == 0:
                         m = game.melt_amount(kg)

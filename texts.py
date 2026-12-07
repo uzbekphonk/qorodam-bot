@@ -19,29 +19,29 @@ def card_caption(title: str, kg: int, today_count: int, is_group: bool, miniapp:
     if miniapp:
         if is_group:
             lines.append(f"👥 Bugun qor qo'shganlar: <b>{today_count}</b> kishi")
-        lines.append("👇 «⛄ Oʻynash» tugmasini bosing va kuniga 1 marta qor qoʻshing!")
+        lines.append("👇 «⛄ Oʻynash» tugmasini bosing va har 2 soatda qor qoʻshing!")
         return "\n".join(lines)
     if is_group:
         lines.append(f"👥 Bugun qor qo'shganlar: <b>{today_count}</b> kishi")
-        lines.append("Har bir a'zo kuniga 1 marta qor qo'sha oladi. Birga yasang!")
+        lines.append("Har bir a'zo har 2 soatda qor qo'sha oladi. Birga yasang!")
     else:
-        lines.append("Kuniga 1 marta qor qo'shing. Bir kun o'tkazib yuborsangiz, qor odam eriydi ☀️")
+        lines.append("Har 2 soatda qor qo'shing. Bir kun o'tkazib yuborsangiz, qor odam eriydi ☀️")
     return "\n".join(lines)
 
 
 RULES = (
     "❓ <b>Qanday o'ynaladi?</b>\n\n"
-    "❄️ Kuniga 1 marta <b>«Qor qo'shish»</b> tugmasini bosing — 3 dan 10 kg gacha qor tushadi.\n"
+    "❄️ Har <b>2 soatda</b> «Qor qo'shish» tugmasini bosing — 3 dan 10 kg gacha qor tushadi. Vaqt kelganda bot eslatadi.\n"
     "✨ 10% ehtimol bilan <b>oltin qor</b> tushadi — ikki baravar ko'p!\n"
     "🎁 3% ehtimol bilan <b>Qorbobo sovg'asi</b>: +25 kg.\n"
-    "🔥 Har kuni ketma-ket qo'shsangiz, har kunga +1 kg bonus (5 kg gacha).\n"
+    "🔥 Har kuni ketma-ket o'ynasangiz, kunning birinchi qoriga +1 kg bonus (5 kg gacha).\n"
     "☀️ Bir kun davomida hech kim qor qo'shmasa, qor odam 10% eriydi.\n\n"
     "🏔 <b>Bosqichlar:</b>\n"
     + "\n".join(f"• {name} — {limit} kg" for limit, name in game.STAGES) +
     "\n\n👥 <b>Guruhda</b> hamma bitta qor odamni birga yasaydi.\n"
     "👤 <b>Shaxsiy chatda</b> o'z qor odamingiz bo'ladi.\n"
     f"🤝 Do'st taklif qilsangiz, +{game.REFERRAL_BONUS} kg va 1 ta qo'shimcha qor qo'shish imkoniyati olasiz.\n"
-    f"🧠 O'zingiz haqingizda 5 savollik viktorina tuzing. Do'stingiz {game.QUIZ_REWARD_SCORE} yoki 5 tasini topsa, "
+    "🧠 O'zingiz haqingizda 5, 10 yoki 15 savollik viktorina tuzing. Do'stingiz 80% ini topsa (4/5, 8/10, 12/15), "
     "unga 1 ta qo'shimcha imkoniyat beriladi."
 )
 
@@ -64,7 +64,7 @@ def stage_up(name: str, kg: int) -> str:
 
 
 def already_added(wait: str) -> str:
-    return f"Bugun qor qo'shdingiz ✅\nKeyingisi {wait}dan keyin. Ertaga qaytib keling!"
+    return f"Qor qo'shdingiz ✅\nKeyingisi {wait}dan keyin. Vaqt kelganda eslatib qo'yaman! ⏰"
 
 
 def melt_notice(lost: int, kg: int, is_group: bool) -> str:
@@ -127,9 +127,9 @@ NO_CHANCES = "Qo'shimcha imkoniyat qolmagan. Do'st taklif qiling yoki do'stingiz
 def quiz_result_notice(name: str, score: int, total: int) -> str:
     if score == total:
         mood = "Sizni juda yaxshi biladi! 🏆"
-    elif score >= game.QUIZ_REWARD_SCORE:
+    elif score >= game.quiz_reward_needed(total):
         mood = "Yaxshi biladi! 👏"
-    elif score >= 2:
+    elif score * 5 >= total * 2:
         mood = "Unchalik emas 🤔"
     else:
         mood = "Umuman bilmas ekan 😅"
@@ -144,7 +144,21 @@ def welcome_group() -> str:
 SHARE_TEXT = "Men Telegramda qor odam yasayapman ⛄ Qo'shil, birga kattalashtiramiz!"
 
 
-def quiz_invite(owner: str) -> str:
+def quiz_invite(owner: str, size: int = 5) -> str:
     return (f"🧠 <b>{esc(owner)}</b> sizga viktorina yubordi: <b>«Meni qanchalik bilasan?»</b>\n\n"
-            f"5 ta savol. Kamida {game.QUIZ_REWARD_SCORE} tasini topsangiz, sovg'a: 🎁 +1 qor qo'shish imkoniyati!\n\n"
+            f"{size} ta savol. Kamida {game.quiz_reward_needed(size)} tasini topsangiz, sovg'a: 🎁 +1 qor qo'shish imkoniyati!\n\n"
             "👇 Boshlash uchun tugmani bosing")
+
+
+def reminder(items: list) -> str:
+    """items: [(sarlavha, guruhmi)] — vaqti kelgan qor odamlar."""
+    if len(items) == 1:
+        title, grp = items[0]
+        where = f"«{esc(title)}» guruhida" if grp else "Qor odamingizga"
+        return f"⏰ Qor qo'shish vaqti keldi!\n❄️ {where} yana qor qo'shing — qor odam o'ssin! ⛄"
+    lines = "\n".join(f"• {'👥 ' + esc(t) if g else '👤 Shaxsiy qor odam'}" for t, g in items)
+    return f"⏰ Qor qo'shish vaqti keldi!\n\n{lines}"
+
+
+NOTIFY_OFF = "🔕 Eslatmalar o'chirildi. Qayta yoqish uchun /eslatma yozing."
+NOTIFY_ON = "🔔 Eslatmalar yoqildi. Qor qo'shish vaqti kelganda xabar beraman!"

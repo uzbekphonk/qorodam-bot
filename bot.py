@@ -132,6 +132,7 @@ async def cmd_start(message: Message, command: CommandObject):
         return
     is_new = await db.upsert_user(user.id, user.first_name, user.username, game.today())
     await ensure(message.chat, user)
+    await db.set_notify(user.id, True)  # /start bosgan foydalanuvchiga eslatma yuborish mumkin
     arg = command.args or ""
     if arg.startswith("q_"):  # do'stdan kelgan viktorina havolasi
         await start_quiz_link(message, arg[2:], is_new)
@@ -159,7 +160,7 @@ async def start_quiz_link(message: Message, quiz_id: str, is_new: bool):
         text = "🧠 Bu sizning viktorinangiz. Kim sizni qanchalik bilishini Mini App'da ko'ring!"
         btn = InlineKeyboardButton(text="🧠 Natijalarni koʻrish", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?open=quiz"))
     else:
-        text = texts.quiz_invite(quiz["owner_name"])
+        text = texts.quiz_invite(quiz["owner_name"], len(quiz["questions"]))
         btn = InlineKeyboardButton(text="🧠 Viktorinani boshlash", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?quiz={quiz['id']}"))
     await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[btn]]))
 
@@ -175,7 +176,7 @@ async def cmd_add(message: Message):
     await ensure(message.chat, message.from_user)
     res = await db.add_snow(message.chat.id, message.from_user.id, game.today())
     if res is None:
-        await message.reply(texts.already_added(game.human_wait(game.seconds_to_midnight())))
+        await message.reply(texts.already_added(game.human_wait(await db.wait_left(message.chat.id, message.from_user.id))))
         return
     await message.reply(texts.roll_toast(res))
     if res["stage_up"]:
@@ -193,6 +194,23 @@ async def cmd_top(message: Message):
 @router.message(Command("yordam", "help"))
 async def cmd_help(message: Message):
     await message.answer(texts.RULES)
+
+
+@router.message(Command("eslatma"))
+async def cmd_notify(message: Message):
+    await db.upsert_user(message.from_user.id, message.from_user.first_name, message.from_user.username, game.today())
+    await db.set_notify(message.from_user.id, True)
+    await message.answer(texts.NOTIFY_ON)
+
+
+@router.callback_query(F.data == "notify_off")
+async def cb_notify_off(cb: CallbackQuery):
+    await db.set_notify(cb.from_user.id, False)
+    await cb.answer(texts.NOTIFY_OFF, show_alert=True)
+    try:
+        await cb.message.edit_reply_markup(reply_markup=None)
+    except TelegramBadRequest:
+        pass
 
 
 @router.message(F.migrate_to_chat_id)
@@ -228,7 +246,7 @@ async def cb_add(cb: CallbackQuery):
     await ensure(chat, cb.from_user)
     res = await db.add_snow(chat.id, cb.from_user.id, game.today())
     if res is None:
-        await cb.answer(texts.already_added(game.human_wait(game.seconds_to_midnight())), show_alert=True)
+        await cb.answer(texts.already_added(game.human_wait(await db.wait_left(chat.id, cb.from_user.id))), show_alert=True)
         return
     await cb.answer(texts.roll_toast(res), show_alert=res["roll"].kind != "oddiy")
     await refresh_card(cb)
@@ -335,11 +353,57 @@ async def melt_loop(bot: Bot, every: int = 300):
         await asyncio.sleep(every)
 
 
+async def remind_once(bot: Bot, now=None) -> int:
+    """Qor qo'shish vaqti kelganlarga shaxsiy xabar yuboradi (tunda emas). Yuborilganlar sonini qaytaradi."""
+    if game.is_quiet():
+        return 0
+    rows = await db.due_reminders(now)
+    if not rows:
+        return 0
+    by_user = {}
+    for r in rows:
+        by_user.setdefault(r["user_id"], []).append(r)
+    sent = 0
+    for user_id, items in by_user.items():
+        kb_rows = []
+        if WEBAPP_URL:
+            kb_rows.append([InlineKeyboardButton(text="❄️ Qor qoʻshish", web_app=WebAppInfo(url=WEBAPP_URL))])
+            for r in items:
+                if r["is_group"]:
+                    kb_rows.append([InlineKeyboardButton(text=f"👥 {r['title'][:28]}",
+                                                         url=f"https://t.me/{BOT_USERNAME}?startapp={webapi.encode_group(r['chat_id'])}")])
+        kb_rows.append([InlineKeyboardButton(text="🔕 Eslatmani oʻchirish", callback_data="notify_off")])
+        try:
+            await bot.send_message(user_id, texts.reminder([(r["title"], bool(r["is_group"])) for r in items]),
+                                   reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows))
+            sent += 1
+        except TelegramForbiddenError:
+            await db.set_notify(user_id, False)   # botni bloklagan yoki hech qachon ochmagan
+        except TelegramRetryAfter as e:
+            await asyncio.sleep(e.retry_after)
+            continue                               # keyingi aylanishda qayta urinadi
+        except TelegramBadRequest as e:
+            log.info("eslatma yuborilmadi %s: %s", user_id, e)
+        await db.mark_notified([(r["chat_id"], user_id) for r in items])
+        await asyncio.sleep(0.05)
+    return sent
+
+
+async def remind_loop(bot: Bot, every: int = 60):
+    while True:
+        try:
+            await remind_once(bot)
+        except Exception:
+            log.exception("eslatma vazifasida xato")
+        await asyncio.sleep(every)
+
+
 async def setup_commands(bot: Bot):
     private = [BotCommand(command="start", description="O'yinni boshlash"),
                BotCommand(command="qor", description="Qor qo'shish"),
                BotCommand(command="reyting", description="Reyting"),
-               BotCommand(command="yordam", description="Qoidalar")]
+               BotCommand(command="yordam", description="Qoidalar"),
+               BotCommand(command="eslatma", description="Eslatmalarni yoqish")]
     group = [BotCommand(command="qorodam", description="Guruh qor odamini ko'rsatish"),
              BotCommand(command="qor", description="Qor qo'shish"),
              BotCommand(command="reyting", description="Eng faol qorchilar"),
@@ -414,6 +478,7 @@ async def main():
         log.warning("Mini App manzili yo'q: bot faqat chatda ishlaydi.")
 
     task = asyncio.create_task(melt_loop(bot))
+    task2 = asyncio.create_task(remind_loop(bot))
     runner = None
     try:
         if webhook_mode:
@@ -436,6 +501,7 @@ async def main():
             await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
         task.cancel()
+        task2.cancel()
         if runner:
             await runner.cleanup()
         await db.close()

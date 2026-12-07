@@ -155,7 +155,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .qztitle{text-align:center;font-weight:900;font-size:clamp(20px,6vw,26px);margin:14px 0 6px;line-height:1.2}
 .qzsub{text-align:center;font-weight:700;opacity:.75;font-size:14px}
 .dots{display:flex;gap:7px;justify-content:center;margin:16px 0 8px}
-.dots i{width:30px;height:7px;border-radius:4px;background:rgba(255,255,255,.18)}
+.dots{max-width:100%}.dots i{flex:1;max-width:30px;min-width:8px;height:7px;border-radius:4px;background:rgba(255,255,255,.18)}
 .dots i.cur{background:#fff}.dots i.ok{background:var(--green)}.dots i.bad{background:var(--red)}
 .qcard{margin-top:10px;background:var(--cream);color:var(--ink);border-radius:24px;padding:20px 16px 16px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .qtext{font-size:21px;font-weight:900;text-align:center;line-height:1.25;margin-bottom:16px}
@@ -182,6 +182,20 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .hint.warn{color:var(--red)}
 .brow{display:flex;gap:10px;margin-top:6px}.brow .btn{margin-top:0}
 .btn[disabled]{opacity:.45}
+.sizes{display:grid;gap:10px;margin:6px 0 4px}
+.size{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:18px;background:#fff;box-shadow:0 4px 0 #e5d6b8;text-align:left;color:var(--ink)}
+.size b{font-size:30px;font-weight:900;width:48px;text-align:center;color:#2c5498}
+.size span{font-weight:800;font-size:15px;line-height:1.35}.size small{display:block;color:var(--muted);font-weight:700}
+.size:active{transform:translateY(3px)}
+.qhist{background:#fff;border-radius:18px;box-shadow:0 3px 0 #efe2c6;margin-bottom:12px;overflow:hidden}
+.qhist summary{list-style:none;display:flex;align-items:center;gap:10px;padding:13px 14px;font-weight:900;cursor:pointer}
+.qhist summary::-webkit-details-marker{display:none}
+.qhist summary em{font-style:normal;margin-left:auto;color:var(--muted);font-size:13px;font-weight:800}
+.qhist .in{padding:0 12px 12px}
+.qhist .row{box-shadow:none;background:#f8f1e2}
+.ans{padding:9px 12px;border-radius:12px;background:#f8f1e2;margin-bottom:7px;font-size:14px;font-weight:700;line-height:1.35}
+.ans b{display:block;font-weight:900;margin-bottom:2px}
+.ans .ok{color:#138a5c}.ans .bad{color:var(--red)}
 .big.bonus{background:linear-gradient(180deg,#9ef0c8,var(--green));box-shadow:0 6px 0 #138a5c,0 12px 22px rgba(34,179,123,.35);color:#fff}
 .big.bonus:active{box-shadow:0 1px 0 #138a5c}
 
@@ -250,14 +264,14 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 <div class="drawer" id="d-rules">
   <h2>📜 Qanday oʻynaladi? <button class="x" data-close>✕</button></h2>
   <div class="scroll">
-    <div class="rule"><span>❄️</span><div>Kuniga <b>1 marta</b> «Qor qoʻshish»ni bosing — 3 dan 10 kg gacha qor tushadi.</div></div>
+    <div class="rule"><span>❄️</span><div>Har <b>2 soatda</b> «Qor qoʻshish»ni bosing — 3 dan 10 kg gacha qor tushadi. Vaqt kelganda bot eslatadi ⏰</div></div>
     <div class="rule"><span>✨</span><div><b>Oltin qor</b> — 10% ehtimol, ikki baravar koʻp qor.</div></div>
     <div class="rule"><span>🎁</span><div><b>Qorbobo sovgʻasi</b> — 3% ehtimol, +25 kg.</div></div>
-    <div class="rule"><span>🔥</span><div>Har kuni ketma-ket qoʻshsangiz, har kunga <b>+1 kg</b> bonus (5 kg gacha).</div></div>
+    <div class="rule"><span>🔥</span><div>Har kuni ketma-ket oʻynasangiz, kunning birinchi qoriga <b>+1 kg</b> bonus (5 kg gacha).</div></div>
     <div class="rule"><span>☀️</span><div>Bir kun hech kim qoʻshmasa, qor odam <b>10% eriydi</b>.</div></div>
     <div class="rule"><span>👥</span><div>Guruhda hamma <b>bitta qor odamni</b> birga yasaydi, shaxsiy chatda — oʻzingizniki.</div></div>
     <div class="rule"><span>🤝</span><div>Doʻst taklif qilsangiz: <b>+20 kg</b> va <b>1 ta qoʻshimcha qor qoʻshish</b> imkoniyati.</div></div>
-    <div class="rule"><span>🧠</span><div>Oʻzingiz haqingizda <b>5 savollik viktorina</b> tuzing. Doʻstingiz <b>4 yoki 5 tasini</b> topsa, unga 1 ta qoʻshimcha imkoniyat beriladi.</div></div>
+    <div class="rule"><span>🧠</span><div>Oʻzingiz haqingizda <b>5, 10 yoki 15 savollik</b> viktorina tuzing. Doʻstingiz <b>80%</b> ini topsa (4/5, 8/10, 12/15), unga 1 ta qoʻshimcha imkoniyat beriladi.</div></div>
     <div class="ladder" id="ladder"></div>
   </div>
 </div>
@@ -414,7 +428,7 @@ function render(st, opts = {}) {
   const names = st.todayNames || [];
   $("today").innerHTML = names.length
     ? `<div class="avs">${names.slice(0, 5).map(n => `<div class="av" style="background:${colorOf(n.name)}">${esc([...n.name][0] || "?")}</div>`).join("")}</div>
-       <span>${st.isGroup ? `Bugun ${st.todayCount} kishi qor qoʻshdi` : `Bugun +${names[0].kg} kg qoʻshdingiz`}</span>`
+       <span>${st.isGroup ? `Bugun ${st.todayCount} kishi qor qoʻshdi` : `Bugun jami +${st.me.addedToday} kg qoʻshdingiz`}</span>`
     : `<span>${st.isGroup ? "Bugun hali hech kim qoʻshmadi — birinchi boʻling! 👇" : "Bugungi qoringizni qoʻshing 👇"}</span>`;
   // tugma
   wait = st.me.waitSec;
@@ -432,9 +446,9 @@ function renderButton() {
   btn.classList.remove("done", "bonus");
   if (!S.me.dailyDone) btn.innerHTML = `<span class="em">❄️</span><span>Qor qoʻshish</span>`;
   else if (S.me.bonusChances > 0) { btn.classList.add("bonus"); btn.innerHTML = `<span class="em">🎁</span><span>Bonus qor qoʻshish · ${S.me.bonusChances}</span>`; }
-  else { btn.classList.add("done"); btn.innerHTML = `<span class="em">✅</span><span>Ertaga yana · ${fmt(Math.max(wait, 0))}</span>`; }
+  else { btn.classList.add("done"); btn.innerHTML = `<span class="em">⏳</span><span>Keyingi qor · ${fmt(Math.max(wait, 0))}</span>`; }
 }
-setInterval(() => { if (S && !S.me.canAdd) { wait--; if (wait <= 0) load(); else renderButton(); } }, 1000);
+setInterval(() => { if (S && S.me.dailyDone) { wait--; if (wait <= 0) load(); else renderButton(); } }, 1000);
 
 /* ---------- API ---------- */
 async function api(path, extra) {
@@ -503,7 +517,7 @@ $("popOk").onclick = () => { $("pop").classList.remove("on"); closeAll(); haptic
 $("add").onclick = async () => {
   if (!S || busy) return;
   if (!S.me.canAdd) { haptic("notificationOccurred", "warning"); tone(220, .2, "sine", .08);
-    tg && tg.showAlert ? tg.showAlert(`Bugun qor qoʻshdingiz ✅\nKeyingisi ${fmt(wait)} dan keyin.\n\nKoʻproq qor uchun doʻst taklif qiling yoki doʻstingiz viktorinasida 4/5 toping 🧠`) : null; return; }
+    tg && tg.showAlert ? tg.showAlert(`Qor qoʻshdingiz ✅\nKeyingisi ${fmt(wait)} dan keyin — vaqt kelganda bot eslatadi ⏰\n\nKoʻproq qor uchun doʻst taklif qiling yoki doʻstingiz viktorinasini yeching 🧠`) : null; return; }
   busy = true; haptic("impactOccurred", "medium");
   const before = S.kg;
   flyToMan(); boost = 6; tone(660, .15, "sine", .08); tone(880, .15, "sine", .06, .08);
@@ -623,66 +637,111 @@ const BANK = [
   ["Qaysi sovgʻa menga koʻproq yoqadi?", ["Gul", "Telefon", "Kitob", "Pul"]],
   ["Qishda eng yoqtirgan ishim?", ["Qor otishib oʻynash", "Issiq choy ichish", "Qor odam yasash", "Uydan chiqmaslik"]],
   ["Qanday kinolarni yoqtiraman?", ["Komediya", "Qoʻrqinchli", "Romantik", "Jangari"]],
+  ["Qaysi mevani yaxshi koʻraman?", ["Olma", "Uzum", "Qovun", "Anor"]],
+  ["Qaysi shaharda yashashni xohlardim?", ["Toshkent", "Samarqand", "Istanbul", "Nyu-York"]],
+  ["Qaysi vaqtni yaxshi koʻraman?", ["Erta tong", "Kunduz", "Kechqurun", "Yarim tun"]],
+  ["Doʻstlar bilan qayerda koʻproq uchrashaman?", ["Kafeda", "Uyda", "Parkda", "Internetda"]],
+  ["Menga qaysi supermahorat yoqardi?", ["Uchish", "Koʻrinmas boʻlish", "Fikrni oʻqish", "Vaqtni toʻxtatish"]],
+  ["Qaysi transportni yoqtiraman?", ["Mashina", "Metro", "Velosiped", "Piyoda yurish"]],
+  ["Qaysi oʻyin menga yoqadi?", ["PUBG", "FIFA", "Minecraft", "Shaxmat"]],
+  ["Choyni qanday ichaman?", ["Koʻk choy", "Qora choy", "Limonli", "Ichmayman"]],
+  ["Qaysi kiyim uslubi menga mos?", ["Sport", "Klassik", "Erkin", "Milliy"]],
+  ["Qaysi kasbni orzu qilardim?", ["Shifokor", "Dasturchi", "Tadbirkor", "Artist"]],
+  ["Nimadan qoʻrqaman?", ["Qorongʻilik", "Balandlik", "Hasharotlar", "Hech narsadan"]],
+  ["Dam olish kunida nima qilaman?", ["Uxlayman", "Sayrga chiqaman", "Mehmonga boraman", "Uyda kino koʻraman"]],
 ];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-let qb = null; // tuzilayotgan viktorina
+const need = n => Math.ceil(n * 0.8);
+const ago = ts => { const d = Math.floor((Date.now() / 1000 - ts) / 86400);
+  return d <= 0 ? "bugun" : d === 1 ? "kecha" : `${d} kun oldin`; };
+let qb = null, QH = null, wantBuild = false; // tuzilayotgan viktorina, viktorinalar tarixi
 
 function quizHome() {
   $("quizH").textContent = "🧠 Viktorina";
   $("quizBody").innerHTML = `<div class="empty">Yuklanmoqda…</div>`;
-  api("quiz/mine").then(r => {
-    if (!r.quiz) {
-      $("quizBody").innerHTML = `
-        <div class="ic" style="font-size:64px;text-align:center">🧠</div>
-        <h3 style="text-align:center;font-size:22px;font-weight:900;margin:8px 0">Meni qanchalik bilasan?</h3>
-        <p class="note" style="text-align:center">Oʻzingiz haqingizda <b>5 ta savol</b> tuzing va doʻstlaringizga yuboring.
-        Kim <b>4 yoki 5 tasini</b> topsa, unga <b>+1 qor qoʻshish</b> imkoniyati beriladi. Kim qancha topganini siz koʻrib turasiz!</p>
-        <button class="btn gold" style="margin-top:16px" id="qzNew">✏️ Viktorina tuzish</button>`;
-      $("qzNew").onclick = startBuilder;
-      return;
-    }
-    const q = r.quiz;
-    const res = q.results.length
-      ? q.results.map((x, i) => `<div class="row"><div class="rk">${["🥇", "🥈", "🥉"][i] || i + 1}</div>
-          <div class="av" style="background:${colorOf(x.name)};margin:0">${esc([...x.name][0])}</div>
-          <div class="rn">${esc(x.name)}</div><div class="rv">${x.score}/5 ${x.score >= 4 ? "🏅" : ""}</div></div>`).join("")
-      : `<div class="empty">Hali hech kim javob bermadi.<br>Havolani doʻstlaringizga yuboring 👇</div>`;
-    $("quizBody").innerHTML = `
-      <div class="big-stat"><div><b>${q.results.length}</b><small>javob berdi</small></div>
-        <div><b>${q.results.filter(x => x.score >= 4).length}</b><small>4–5 topdi</small></div></div>
-      <button class="btn blue" id="qzShare">📤 Doʻstlarga yuborish</button>
-      <div class="linkbox" id="qzLink">${esc(q.link)}</div>
-      <h3 style="font-weight:900;margin:6px 0 10px">Kim meni qanchalik biladi?</h3>${res}
-      <button class="btn light" style="margin-top:10px" id="qzNew">🔄 Yangi viktorina tuzish</button>`;
-    $("qzShare").onclick = () => shareQuiz(q.link);
-    $("qzNew").onclick = startBuilder;
-  }).catch(() => { $("quizBody").innerHTML = `<div class="empty">Yuklab boʻlmadi</div>`; });
+  api("quiz/mine").then(r => { QH = r.quizzes || []; if (wantBuild) { wantBuild = false; startBuilder(); } else drawQuizHome(); })
+    .catch(() => { $("quizBody").innerHTML = `<div class="empty">Yuklab boʻlmadi</div>`; });
 }
-function shareQuiz(link) {
-  const text = "Meni qanchalik yaxshi bilasan? 🧠 5 ta savolga javob ber, 4 tasini topsang sovgʻa bor! ⛄";
-  const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+function resultRows(q, qi) {
+  if (!q.results.length) return `<div class="empty" style="padding:14px 0">Hali hech kim javob bermadi.<br>Havolani doʻstlaringizga yuboring 👆</div>`;
+  return q.results.map((x, i) => `<button class="row" style="width:100%;text-align:left" data-qi="${qi}" data-ri="${i}">
+      <div class="rk">${["🥇", "🥈", "🥉"][i] || i + 1}</div>
+      <div class="av" style="background:${colorOf(x.name)};margin:0">${esc([...x.name][0])}</div>
+      <div class="rn">${esc(x.name)}</div><div class="rv">${x.score}/${q.size} ${x.score >= q.need ? "🏅" : ""}</div></button>`).join("");
+}
+function drawQuizHome() {
+  $("quizH").textContent = "🧠 Viktorina";
+  if (!QH.length) {
+    $("quizBody").innerHTML = `
+      <div class="ic" style="font-size:64px;text-align:center">🧠</div>
+      <h3 style="text-align:center;font-size:22px;font-weight:900;margin:8px 0">Meni qanchalik bilasan?</h3>
+      <p class="note" style="text-align:center">Oʻzingiz haqingizda <b>5, 10 yoki 15 ta savol</b> tuzing va doʻstlaringizga yuboring.
+      Kim <b>80%</b> ini topsa, unga <b>+1 qor qoʻshish</b> imkoniyati beriladi. Kim qancha topganini siz koʻrib turasiz!</p>
+      <button class="btn gold" style="margin-top:16px" id="qzNew">✏️ Viktorina tuzish</button>`;
+    $("qzNew").onclick = startBuilder;
+    return;
+  }
+  const total = QH.reduce((a, q) => a + q.results.length, 0);
+  const [cur, ...old] = QH;
+  $("quizBody").innerHTML = `
+    <div class="big-stat"><div><b>${QH.length}</b><small>viktorina</small></div><div><b>${total}</b><small>jami javob</small></div></div>
+    <div class="qhist"><div style="padding:13px 14px 4px;font-weight:900">🆕 Oxirgi viktorina · ${cur.size} savol <span style="color:var(--muted);font-weight:800;font-size:13px">· ${ago(cur.created)}</span></div>
+      <div class="in"><button class="btn blue" data-share="0">📤 Doʻstlarga yuborish</button>
+      <h3 style="font-weight:900;margin:12px 2px 8px;font-size:16px">Kim meni qanchalik biladi?</h3>${resultRows(cur, 0)}</div></div>
+    ${old.map((q, k) => `<details class="qhist"><summary>📋 ${q.size} savol · ${ago(q.created)}<em>${q.results.length} javob ▾</em></summary>
+      <div class="in"><button class="btn light" data-share="${k + 1}" style="margin-bottom:10px">📤 Bu viktorinani ham yuborish</button>${resultRows(q, k + 1)}</div></details>`).join("")}
+    <button class="btn gold" style="margin-top:4px" id="qzNew">✏️ Yangi viktorina tuzish</button>
+    <p class="note" style="text-align:center;margin-top:8px">Eski viktorinalar va ularning natijalari saqlanib qoladi.</p>`;
+  $("qzNew").onclick = startBuilder;
+  document.querySelectorAll("[data-share]").forEach(b => b.onclick = () => shareQuiz(QH[+b.dataset.share]));
+  document.querySelectorAll("[data-ri]").forEach(b => b.onclick = () => showAnswers(+b.dataset.qi, +b.dataset.ri));
+}
+function showAnswers(qi, ri) {
+  const q = QH[qi], r = q.results[ri];
+  haptic("selectionChanged");
+  $("quizH").textContent = `${r.name}: ${r.score}/${q.size}`;
+  $("quizBody").innerHTML = `<button class="btn light" id="qzBack" style="margin:0 0 12px">← Orqaga</button>` +
+    q.questions.map((x, i) => {
+      const a = r.answers[i], ok = a === x.correct;
+      return `<div class="ans"><b>${i + 1}. ${esc(x.q)}</b>
+        <span class="${ok ? "ok" : "bad"}">${ok ? "✅" : "❌"} ${esc(x.options[a] ?? "—")}</span>
+        ${ok ? "" : `<br><span class="ok">✔ Toʻgʻrisi: ${esc(x.options[x.correct])}</span>`}</div>`;
+    }).join("");
+  $("qzBack").onclick = drawQuizHome;
+}
+function shareQuiz(q) {
+  const text = `Meni qanchalik yaxshi bilasan? 🧠 ${q.size} ta savolga javob ber, ${need(q.size)} tasini topsang sovgʻa bor! ⛄`;
+  const url = `https://t.me/share/url?url=${encodeURIComponent(q.link)}&text=${encodeURIComponent(text)}`;
   haptic("impactOccurred", "light");
   tg ? tg.openTelegramLink(url) : open(url);
 }
 function startBuilder() {
-  const pick = shuffle(BANK).slice(0, 5);
-  qb = { step: 0, items: pick.map(([q, o]) => ({ q, options: o.slice(), correct: null })) };
-  renderBuilder();
+  $("quizH").textContent = "✏️ Nechta savol?";
+  $("quizBody").innerHTML = `<p class="note" style="text-align:center;margin-bottom:10px">Doʻstlaringiz sizni qanchalik bilishini tekshiramiz 🧠</p>
+    <div class="sizes">${[[5, "Tez", "1 daqiqada tuziladi"], [10, "Oʻrtacha", "Qiziqarliroq"], [15, "Katta sinov", "Faqat eng yaqinlar uchun"]].map(([n, t, d]) =>
+      `<button class="size" data-n="${n}"><b>${n}</b><span>${t}<small>${d} · sovgʻa uchun ${need(n)}/${n}</small></span></button>`).join("")}</div>
+    ${QH && QH.length ? `<button class="btn light" id="qzBack" style="margin-top:12px">← Orqaga</button>` : ""}`;
+  document.querySelectorAll(".size").forEach(b => b.onclick = () => {
+    const n = +b.dataset.n; haptic("selectionChanged");
+    qb = { size: n, step: 0, items: shuffle(BANK).slice(0, n).map(([q, o]) => ({ q, options: o.slice(), correct: null })) };
+    renderBuilder();
+  });
+  if ($("qzBack")) $("qzBack").onclick = drawQuizHome;
 }
 function validItem(it) {
   const o = it.options.map(x => x.trim());
   return it.q.trim().length >= 3 && o.every(x => x.length >= 1) && new Set(o.map(x => x.toLowerCase())).size === 4 && it.correct !== null;
 }
 function renderBuilder() {
-  const it = qb.items[qb.step], last = qb.step === 4;
-  $("quizH").textContent = `✏️ Savol ${qb.step + 1}/5`;
+  const it = qb.items[qb.step], last = qb.step === qb.size - 1;
+  $("quizH").textContent = `✏️ Savol ${qb.step + 1}/${qb.size}`;
   $("quizBody").innerHTML = `
-    <div class="dots" style="margin-top:0">${qb.items.map((x, i) => `<i class="${i === qb.step ? "cur" : validItem(x) ? "ok" : ""}" style="${i === qb.step ? "background:#2a1d0a" : validItem(x) ? "" : "background:#e2d3b5"}"></i>`).join("")}</div>
+    <div class="dots" style="margin-top:0">${qb.items.map((x, i) => `<i style="background:${i === qb.step ? "#2a1d0a" : validItem(x) ? "var(--green)" : "#e2d3b5"}"></i>`).join("")}</div>
     <div class="bq"><textarea id="bqText" rows="2" maxlength="120">${esc(it.q)}</textarea><button class="shuffle" id="bqShuf" title="Boshqa savol">🔀</button></div>
     ${it.options.map((o, i) => `<div class="orow${it.correct === i ? " on" : ""}"><button class="mark${it.correct === i ? " on" : ""}" data-i="${i}">✓</button>
       <input maxlength="60" data-i="${i}" value="${esc(o)}"></div>`).join("")}
     <p class="hint" id="bqHint">✅ Oʻzingiz uchun toʻgʻri javobni belgilang. Savol va javoblarni oʻzgartirsa boʻladi.</p>
-    <div class="brow">${qb.step ? `<button class="btn light" id="bqBack">← Orqaga</button>` : ""}
+    <div class="brow"><button class="btn light" id="bqBack">← ${qb.step ? "Orqaga" : "Bekor"}</button>
       <button class="btn gold" id="bqNext">${last ? "✅ Saqlash" : "Keyingi →"}</button></div>`;
   $("bqText").oninput = e => { it.q = e.target.value; };
   document.querySelectorAll(".orow input").forEach(inp => inp.oninput = e => { it.options[+e.target.dataset.i] = e.target.value; });
@@ -690,10 +749,11 @@ function renderBuilder() {
   $("bqShuf").onclick = () => {
     const used = new Set(qb.items.map(x => x.q));
     const free = BANK.filter(([q]) => !used.has(q));
-    const [q, o] = free[Math.floor(Math.random() * free.length)] || BANK[0];
+    if (!free.length) return;
+    const [q, o] = free[Math.floor(Math.random() * free.length)];
     qb.items[qb.step] = { q, options: o.slice(), correct: null }; haptic("selectionChanged"); renderBuilder();
   };
-  if ($("bqBack")) $("bqBack").onclick = () => { qb.step--; renderBuilder(); };
+  $("bqBack").onclick = () => { if (qb.step) { qb.step--; renderBuilder(); } else { qb = null; startBuilder(); } };
   $("bqNext").onclick = async () => {
     if (!validItem(it)) {
       const h = $("bqHint"); h.classList.add("warn");
@@ -757,7 +817,7 @@ function quizResult(score, reward) {
   const total = QZ.questions.length;
   const [ic, txt] = score === total ? ["🏆", `Siz ${QZ.ownerName}ni juda yaxshi bilar ekansiz!`]
     : score >= QZ.rewardScore ? ["🎉", `Zoʻr! ${QZ.ownerName}ni yaxshi bilasiz!`]
-    : score >= 2 ? ["🤔", `Yomon emas, lekin ${QZ.ownerName} haqida hali koʻp narsa bilmaysiz.`]
+    : score * 5 >= total * 2 ? ["🤔", `Yomon emas, lekin ${QZ.ownerName} haqida hali koʻp narsa bilmaysiz.`]
     : ["😅", `${QZ.ownerName}ni umuman bilmas ekansiz!`];
   $("qzCount").textContent = "Natija";
   $("qzBody").innerHTML = `
@@ -769,7 +829,7 @@ function quizResult(score, reward) {
     <button class="btn blue" id="qzOwn">🧠 Oʻz viktorinamni tuzish</button>`;
   if (reward) { confetti(); chime([523, 659, 784, 1047, 1319], .1); }
   $("qzAdd").onclick = async () => { closeQuiz(); await load(); if (reward && S && S.me.canAdd) $("add").click(); };
-  $("qzOwn").onclick = async () => { closeQuiz(); await load(); openD("quiz"); if (!S.quiz) startBuilder(); };
+  $("qzOwn").onclick = async () => { closeQuiz(); await load(); wantBuild = true; openD("quiz"); };
 }
 function closeQuiz() { $("qz").classList.remove("on"); }
 $("qzClose").onclick = () => { closeQuiz(); load(); };

@@ -24,8 +24,27 @@ WELCOME_BONUS = 10       # taklif orqali kelgan yangi o'yinchiga
 MELT_PERCENT = 0.10      # bir kun hech kim qo'shmasa, 10% eriydi
 MELT_MIN = 5             # lekin kamida 5 kg
 MAX_STREAK_BONUS = 5
-QUIZ_SIZE = 5
-QUIZ_REWARD_SCORE = 4   # 5 tadan kamida 4 tasini topsa +1 imkoniyat
+QUIZ_SIZES = (5, 10, 15)
+QUIZ_SIZE = 5            # standart
+QUIZ_REWARD_SCORE = 4    # 5 talikda kamida 4 ta (har qanday o'lchamda 80%)
+COOLDOWN = 2 * 3600      # qor qo'shish orasidagi vaqt (soniya)
+QUIET_START, QUIET_END = 23, 8   # bu soatlarda eslatma yuborilmaydi (Toshkent vaqti)
+
+
+def quiz_reward_needed(size: int) -> int:
+    """Sovg'a uchun kerakli to'g'ri javoblar: 5→4, 10→8, 15→12."""
+    return -(-size * 4 // 5)
+
+
+def cooldown_left(last_ts, now: float) -> int:
+    if not last_ts:
+        return 0
+    return max(0, int(last_ts + COOLDOWN - now))
+
+
+def is_quiet(now: datetime | None = None) -> bool:
+    h = (now or datetime.now(TZ)).astimezone(TZ).hour
+    return h >= QUIET_START or h < QUIET_END
 
 
 def today(now: datetime | None = None) -> date:

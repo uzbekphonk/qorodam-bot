@@ -114,7 +114,8 @@ class Api:
         sm = await self.db.snowman(chat_id)
         kg = sm["kg"]
         mine = await self.db.member(chat_id, user.id)
-        added = await self.db.added_today(chat_id, user.id, day)
+        wait = await self.db.wait_left(chat_id, user.id)
+        today_mine = await self.db.my_today(chat_id, user.id, day)
         chances = await self.db.chances(user.id)
         quiz = await self.db.latest_quiz(user.id)
         quiz_done = len(await self.db.quiz_results(quiz["id"])) if quiz else 0
@@ -137,9 +138,9 @@ class Api:
             "stages": [{"kg": k, "name": n} for k, n in game.STAGES],
             "todayCount": count,
             "todayNames": [{"name": r["first_name"] or "Oʻyinchi", "kg": r["amount"]} for r in names],
-            "me": {"name": user.first_name, "addedToday": added, "canAdd": added is None or chances > 0,
-                   "dailyDone": added is not None, "bonusChances": chances,
-                   "waitSec": game.seconds_to_midnight(), "streak": streak,
+            "me": {"name": user.first_name, "addedToday": today_mine, "canAdd": wait == 0 or chances > 0,
+                   "dailyDone": wait > 0, "bonusChances": chances, "cooldown": game.COOLDOWN,
+                   "waitSec": wait, "streak": streak,
                    "total": mine["total"] if mine else 0},
             "meltRisk": count == 0 and kg > 0,
             "meltAmount": game.melt_amount(kg),
@@ -148,7 +149,7 @@ class Api:
             "groupLink": f"https://t.me/{username}?startgroup=play",
             "invited": await self.db.referral_count(user.id),
             "rules": {"referral": game.REFERRAL_BONUS, "welcome": game.WELCOME_BONUS,
-                      "quizReward": game.QUIZ_REWARD_SCORE, "quizSize": game.QUIZ_SIZE},
+                      "quizSizes": list(game.QUIZ_SIZES)},
             "quiz": {"id": quiz["id"], "link": self.quiz_link(quiz["id"]), "answered": quiz_done} if quiz else None,
         }
 
@@ -186,7 +187,7 @@ class Api:
     # ---------- viktorina ----------
     @staticmethod
     def clean_quiz(raw) -> list | None:
-        if not isinstance(raw, list) or len(raw) != game.QUIZ_SIZE:
+        if not isinstance(raw, list) or len(raw) not in game.QUIZ_SIZES:
             return None
         out = []
         for q in raw:
@@ -211,15 +212,20 @@ class Api:
         return web.json_response({"id": qid, "link": self.quiz_link(qid)})
 
     async def h_quiz_mine(self, request):
+        """Foydalanuvchining barcha viktorinalari (yangisi birinchi) va har birining natijalari."""
         user, _ = await self.user_only(request)
-        quiz = await self.db.latest_quiz(user.id)
-        if not quiz:
-            return web.json_response({"quiz": None})
-        rows = await self.db.quiz_results(quiz["id"])
-        return web.json_response({"quiz": {
-            "id": quiz["id"], "link": self.quiz_link(quiz["id"]), "questions": quiz["questions"],
-            "results": [{"name": r["first_name"] or "Oʻyinchi", "score": r["score"]} for r in rows],
-        }})
+        out = []
+        for q in await self.db.all_quizzes(user.id):
+            rows = await self.db.quiz_results(q["id"])
+            qs = q["questions"]
+            out.append({
+                "id": q["id"], "link": self.quiz_link(q["id"]), "size": len(qs), "created": q["created_ts"],
+                "need": game.quiz_reward_needed(len(qs)),
+                "questions": [{"q": x["q"], "options": x["options"], "correct": x["correct"]} for x in qs],
+                "results": [{"name": r["first_name"] or "Oʻyinchi", "score": r["score"],
+                             "answers": json.loads(r["answers"])} for r in rows],
+            })
+        return web.json_response({"quizzes": out, "quiz": out[0] if out else None})
 
     async def h_quiz_get(self, request):
         user, body = await self.user_only(request)
@@ -236,7 +242,7 @@ class Api:
             "id": quiz["id"], "ownerName": quiz["owner_name"], "isOwner": own,
             "questions": [{"q": q["q"], "options": q["options"]} for q in qs],
             "attempt": attempt, "revealed": revealed,
-            "rewardScore": game.QUIZ_REWARD_SCORE, "chances": await self.db.chances(user.id),
+            "rewardScore": game.quiz_reward_needed(len(qs)), "chances": await self.db.chances(user.id),
         })
 
     async def h_quiz_answer(self, request):
