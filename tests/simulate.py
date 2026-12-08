@@ -327,11 +327,11 @@ async def main():
     check(not c, "Oddiy foydalanuvchi /post buyrug'ini ishlata olmaydi")
     c = await do(msg_update(pchat(ali), ali, "/post"))
     total_users = len(await app.db.all_user_ids())
-    check(any(x[0] == "photo" and "yangilandi" in (x[2] or "") for x in c), "Adminga post namunasi (rasm + matn) keldi")
-    check(any(x[0] == "text" and f"{total_users} ta" in x[2] and "bc_go" in x[3] for x in c),
+    check(any(x[0] == "photo" and x[2] == app.post_parts()[1] for x in c), "Adminga post namunasi (rasm + matn) keldi")
+    check(any(x[0] == "text" and f"{total_users} ta" in x[2] and "bc_go:story" in x[3] for x in c),
           f"Tasdiqlash so'raldi: {total_users} ta foydalanuvchi, «Hammaga yuborish» tugmasi")
     session.blocked = {malika.id}
-    await do(cb_update(pchat(ali), ali, "bc_go", photo=False))
+    await do(cb_update(pchat(ali), ali, "bc_go:story", photo=False))
     for _ in range(40):
         await asyncio.sleep(0.25)
         if not app.BROADCAST["running"]:

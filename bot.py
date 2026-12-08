@@ -368,11 +368,22 @@ def is_admin(user_id: int) -> bool:
     return user_id in admin_ids()
 
 
-def post_parts():
-    with open(os.path.join(ANN_DIR, "post.html"), encoding="utf-8") as f:
+# /post [nomi] -> announcements/<fayl>.html + .png; nomsiz /post DEFAULT_POST ni yuboradi.
+# Eski postlar announcements/old/ da turadi (10 tonna posti: old/10tonna.*).
+POSTS = {"story": "story_post"}
+DEFAULT_POST = "story"
+
+
+def post_parts(name: str = DEFAULT_POST):
+    base = POSTS.get(name, POSTS[DEFAULT_POST])
+    with open(os.path.join(ANN_DIR, base + ".html"), encoding="utf-8") as f:
         caption = f.read().strip()
-    with open(os.path.join(ANN_DIR, "post.png"), "rb") as f:
+    with open(os.path.join(ANN_DIR, base + ".png"), "rb") as f:
         photo = f.read()
+    if name == "story":
+        btn = InlineKeyboardButton(text="📲 Storyga qoʻyish", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?open=story")) \
+            if WEBAPP_URL else InlineKeyboardButton(text="📲 Storyga qoʻyish", callback_data="story")
+        return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[btn]])
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Oʻynash", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
         if WEBAPP_URL else None
     return photo, caption, kb
@@ -498,11 +509,16 @@ async def cb_staff_del(cb: CallbackQuery):
 async def cmd_post(message: Message):
     if is_group(message.chat) or not is_admin(message.from_user.id):
         return
-    photo, caption, kb = post_parts()
+    arg = (message.text or "").split(maxsplit=1)
+    name = arg[1].strip().lower() if len(arg) > 1 else DEFAULT_POST
+    if name not in POSTS:
+        await message.answer("Bunday post yoʻq. Mavjudlari: " + ", ".join(f"/post {k}" for k in POSTS))
+        return
+    photo, caption, kb = post_parts(name)
     await message.answer_photo(BufferedInputFile(photo, "post.png"), caption=caption, reply_markup=kb)
     n = len(await db.all_user_ids())
     confirm = InlineKeyboardMarkup(inline_keyboard=[[
-        InlineKeyboardButton(text=f"✅ Hammaga yuborish ({n})", callback_data="bc_go"),
+        InlineKeyboardButton(text=f"✅ Hammaga yuborish ({n})", callback_data=f"bc_go:{name}"),
         InlineKeyboardButton(text="❌ Bekor", callback_data="bc_no")]])
     await message.answer(f"👆 Post shunday ko'rinadi.\nBotdagi <b>{n} ta</b> foydalanuvchiga yuborilsinmi?", reply_markup=confirm)
 
@@ -514,7 +530,7 @@ async def cb_bc_no(cb: CallbackQuery):
         await cb.message.edit_text("❌ Post yuborilmadi.")
 
 
-@router.callback_query(F.data == "bc_go")
+@router.callback_query(F.data.startswith("bc_go"))
 async def cb_bc_go(cb: CallbackQuery):
     if not is_admin(cb.from_user.id):
         await cb.answer()
@@ -526,14 +542,15 @@ async def cb_bc_go(cb: CallbackQuery):
     await cb.answer("Yuborish boshlandi")
     if usable(cb):
         await cb.message.edit_text("⏳ Post yuborilmoqda… Tugagach natijani yozaman.")
-    asyncio.create_task(broadcast(cb.bot, cb.from_user.id))
+    name = cb.data.split(":", 1)[1] if ":" in cb.data else DEFAULT_POST
+    asyncio.create_task(broadcast(cb.bot, cb.from_user.id, name))
 
 
-async def broadcast(bot: Bot, admin_id: int) -> dict:
+async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
     """Postni barcha foydalanuvchilarga yuboradi (sekundiga ~20 ta, Telegram cheklovi ichida)."""
     stats = {"ok": 0, "blocked": 0, "failed": 0}
     try:
-        photo, caption, kb = post_parts()
+        photo, caption, kb = post_parts(name)
         file_id = None
         for uid in await db.all_user_ids():
             for _ in range(3):
