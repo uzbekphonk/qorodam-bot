@@ -368,9 +368,20 @@ def is_admin(user_id: int) -> bool:
     return user_id in admin_ids()
 
 
-# /post [nomi] -> announcements/<fayl>.html + .png; nomsiz /post DEFAULT_POST ni yuboradi.
-# Eski postlar announcements/old/ da turadi (10 tonna posti: old/10tonna.*).
-POSTS = {"story": "story_post"}
+# /post -> barcha postlar ro'yxati (tanlab yuboriladi); /post <nomi> -> to'g'ridan-to'g'ri o'sha post.
+# Har bir post: announcements/<fayl>.html + .png. Yangi post qo'shish: shu ro'yxatning boshiga yozing.
+POSTS = {
+    "10tonna": "10tonna",
+    "story": "story_post",
+    "rahmat200": "rahmat200",
+    "yangiliklar": "yangiliklar",
+}
+POST_TITLES = {
+    "10tonna": "❄️ 10 tonna qor",
+    "story": "📲 Storyga qoʻyish yoʻriqnomasi",
+    "rahmat200": "🎉 Bir kunda 200+ oʻyinchi",
+    "yangiliklar": "🆕 Yangiliklar (2 soat, viktorina)",
+}
 DEFAULT_POST = "story"
 
 
@@ -505,15 +516,12 @@ async def cb_staff_del(cb: CallbackQuery):
     await cb.answer("Olib tashlandi")
 
 
-@router.message(Command("post"))
-async def cmd_post(message: Message):
-    if is_group(message.chat) or not is_admin(message.from_user.id):
-        return
-    arg = (message.text or "").split(maxsplit=1)
-    name = arg[1].strip().lower() if len(arg) > 1 else DEFAULT_POST
-    if name not in POSTS:
-        await message.answer("Bunday post yoʻq. Mavjudlari: " + ", ".join(f"/post {k}" for k in POSTS))
-        return
+def posts_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=POST_TITLES.get(k, k), callback_data=f"bc_v:{k}")] for k in POSTS])
+
+
+async def show_post(message: Message, name: str):
     photo, caption, kb = post_parts(name)
     await message.answer_photo(BufferedInputFile(photo, "post.png"), caption=caption, reply_markup=kb)
     n = len(await db.all_user_ids())
@@ -521,6 +529,33 @@ async def cmd_post(message: Message):
         InlineKeyboardButton(text=f"✅ Hammaga yuborish ({n})", callback_data=f"bc_go:{name}"),
         InlineKeyboardButton(text="❌ Bekor", callback_data="bc_no")]])
     await message.answer(f"👆 Post shunday ko'rinadi.\nBotdagi <b>{n} ta</b> foydalanuvchiga yuborilsinmi?", reply_markup=confirm)
+
+
+@router.message(Command("post"))
+async def cmd_post(message: Message):
+    if is_group(message.chat) or not is_admin(message.from_user.id):
+        return
+    arg = (message.text or "").split(maxsplit=1)
+    name = arg[1].strip().lower() if len(arg) > 1 else None
+    if name in POSTS:
+        await show_post(message, name)
+        return
+    head = "Bunday post yoʻq. " if name else ""
+    await message.answer(head + "📢 <b>Qaysi postni yuboramiz?</b>\nTanlang — avval koʻrinishini koʻrsataman.",
+                         reply_markup=posts_keyboard())
+
+
+@router.callback_query(F.data.startswith("bc_v:"))
+async def cb_bc_view(cb: CallbackQuery):
+    if not is_admin(cb.from_user.id):
+        await cb.answer()
+        return
+    name = cb.data.split(":", 1)[1]
+    if name not in POSTS:
+        await cb.answer("Post topilmadi", show_alert=True)
+        return
+    await cb.answer()
+    await show_post(cb.message, name)
 
 
 @router.callback_query(F.data == "bc_no")
