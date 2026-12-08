@@ -142,6 +142,19 @@ async def main():
           "Story bonuslari va storydan kelganlar hisoblandi")
     c = await do(msg_update(pchat(admin), admin, "/stat"))
     check(any(x[0] == "text" and "📲 <b>Story</b>" in x[2] for x in c), "/stat da story bo'limi bor")
+
+    print("\n7b) /post story — yo'riqnoma posti")
+    c = await do(msg_update(pchat(admin), admin, "/post story"))
+    ph = next((x for x in c if x[0] == "photo"), None)
+    check(ph is not None and "Qanday qoʻyiladi" in (ph[2] or "") and len(ph[2]) <= 1024,
+          "Adminga story posti namunasi keldi (izoh 1024 belgidan oshmaydi)")
+    check(any(x[0] == "text" and "bc_go:story" in x[3] for x in c), "Tasdiqlash tugmasi story postini yuboradi")
+    c = await do(msg_update(pchat(admin), admin, "/post"))
+    check(any(x[0] == "photo" and "Qanday qoʻyiladi" in (x[2] or "") for x in c), "Nomsiz /post ham story postini yuboradi")
+    c = await do(msg_update(pchat(admin), admin, "/post yoq"))
+    check(any(x[0] == "text" and "/post story" in x[2] for x in c), "Noma'lum post nomida ro'yxat ko'rsatiladi")
+    c = await do(msg_update(pchat(ali), ali, "/post story"))
+    check(not c, "Oddiy foydalanuvchi /post story ishlata olmaydi")
     await app.db.close()
 
     print("\n8) Mini App")

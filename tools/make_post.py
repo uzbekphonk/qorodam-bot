@@ -11,7 +11,7 @@ import render
 from render import C, font
 
 W, H, K = 1080, 1350, 2          # 2 baravar katta chizamiz
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "announcements", "post.png")
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "announcements", "old", "10tonna.png")
 
 
 def v(x):
