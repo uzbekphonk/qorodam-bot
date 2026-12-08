@@ -120,6 +120,12 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .rn{flex:1;font-weight:800;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv{font-weight:900;color:#2c5498;font-size:15px}
 .empty{text-align:center;color:var(--muted);font-weight:800;padding:26px 0}
+.row.tap{cursor:pointer}
+.row.tap:active{transform:scale(.98)}
+.row .dm{font-size:15px;opacity:.75;margin-left:-4px}
+.more{display:block;width:100%;margin:4px 0 10px;padding:12px;border:0;border-radius:14px;background:#e8f0fb;
+  color:#2a4f93;font:inherit;font-weight:800;cursor:pointer}
+.more:disabled{opacity:.6}
 .note{font-size:14px;font-weight:700;color:var(--muted);line-height:1.45}
 .linkbox{margin:14px 0;padding:12px 14px;border-radius:14px;background:#fff;border:2px dashed #e2d3b5;font-weight:800;
   font-size:13.5px;word-break:break-all;color:#2c5498}
@@ -128,6 +134,10 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .btn.light{background:#fff;color:var(--ink);box-shadow:0 5px 0 #e5d6b8}
 .btn.gold{background:linear-gradient(180deg,#ffe066,var(--gold));color:var(--ink);box-shadow:0 5px 0 var(--gold2)}
 .btn:active{transform:translateY(4px);box-shadow:none}
+.btn.story{background:linear-gradient(135deg,#ff5f6d,#ffc371);box-shadow:0 5px 0 #c9474f}
+.storybox{margin:16px 0 4px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#fff1e6,#ffe3ec);border:2px solid #ffd0c2}
+.storybox h3{margin:0 0 6px;font-size:17px}
+.storybox .note{margin:0}
 .rule{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #efe2c6;font-weight:700;font-size:14.5px;line-height:1.4}
 .rule span{font-size:22px;flex:none;width:28px;text-align:center}
 .ladder{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin-top:12px;font-weight:800;font-size:14px}
@@ -258,6 +268,12 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     <div class="linkbox" id="invLink"></div>
     <button class="btn blue" id="shareBtn">📤 Doʻstlarga yuborish</button>
     <button class="btn light" id="copyBtn">📋 Havolani nusxalash</button>
+    <div class="storybox" id="storyBox">
+      <h3>📲 Storyga qoʻying: <span id="storyBonus">+30 kg</span></h3>
+      <p class="note" id="storyNote"></p>
+      <button class="btn story" id="storyBtn">📲 Storyga qoʻyish</button>
+      <button class="btn light" id="proofBtn">📸 Skrinshot yuborish</button>
+    </div>
   </div>
 </div>
 
@@ -357,7 +373,7 @@ let boost = 0;
 const SCALES = [1.55, 1.08, 1.1, 1.0, 0.95, 0.9];
 const BALL = id => `<radialGradient id="${id}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#eaf2fc"/><stop offset="1" stop-color="#b3c8e4"/></radialGradient>`;
 function scene(st) {
-  const stage = st.stage, melt = st.meltRisk && !st.isGroup ? 0 : 0;
+  const stage = st.stage;
   const grow = 1 + .07 * st.progress;
   const scale = SCALES[stage] * grow;
   const has = k => stage >= k;
@@ -562,24 +578,75 @@ document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openD(b.
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeAll());
 $("backdrop").onclick = () => { $("pop").classList.remove("on"); closeAll(); };
 
-let topData = null;
+let topData = null, topBusy = false;
 async function loadTop() {
   $("topList").innerHTML = `<div class="empty">Yuklanmoqda…</div>`;
   try { topData = await api("top"); drawTop(); } catch (e) { $("topList").innerHTML = `<div class="empty">Yuklab boʻlmadi</div>`; }
 }
+// reytingning davomini yuklaydi (pastga aylantirganda yoki tugma bosilganda)
+async function loadMoreTop() {
+  if (!topData || topBusy) return;
+  const list = tab === "local" ? "local" : "global";
+  const have = topData[list].length, total = topData[list + "Total"];
+  if (have >= total) return;
+  topBusy = true;
+  const b = $("moreTop"); if (b) { b.disabled = true; b.textContent = "Yuklanmoqda…"; }
+  try {
+    const r = await api("top", { list, offset: have });
+    if (r.offset === topData[list].length) topData[list] = topData[list].concat(r.items);
+    topData[list + "Total"] = r.total;
+  } catch (e) { /* tugma qayta paydo bo'ladi, yana bosish mumkin */ }
+  topBusy = false;
+  drawTop();
+}
+// faqat admin va admin ruxsat berganlar: o'yinchini bosib, uning lichkasiga o'tish
+const canTap = r => !!(topData && topData.canContact && r.uid && !r.me);
+const tapCls = r => canTap(r) ? " tap" : "";
+const dm = r => canTap(r) ? `<span class="dm">✉️</span>` : "";
+async function openUser(r) {
+  haptic("impactOccurred", "light");
+  if (r.username) {
+    const url = "https://t.me/" + encodeURIComponent(r.username);
+    tg ? tg.openTelegramLink(url) : open(url);
+    return;
+  }
+  // username yo'q: t.me havolasi bo'lmaydi, bot profil havolasini chatga yuboradi
+  const say = t => tg && tg.showAlert ? tg.showAlert(t) : alert(t);
+  try {
+    const res = await api("contact", { uid: r.uid });
+    if (res.ok) say("Bu oʻyinchining username'i yoʻq. Profil havolasi bot chatiga yuborildi ✉️");
+    else say("Havolani yuborib boʻlmadi. Botga /start bosganingizni tekshiring.");
+  } catch (e) { say(e.code === "no_access" ? "Bu imkoniyat faqat admin va u ruxsat berganlar uchun." : "Xatolik, keyinroq urinib koʻring."); }
+}
+$("topList").addEventListener("click", ev => {
+  const row = ev.target.closest(".row.tap");
+  if (!row || !topData) return;
+  const r = (topData[row.dataset.list] || [])[+row.dataset.i];
+  if (r) openUser(r);
+});
+$("topList").addEventListener("scroll", () => {
+  const el = $("topList");
+  if (el.scrollTop + el.clientHeight > el.scrollHeight - 300) loadMoreTop();
+});
 function drawTop() {
   if (!topData) return;
   const medal = i => ["🥇", "🥈", "🥉"][i] || (i + 1);
+  const more = list => {
+    const left = topData[list + "Total"] - topData[list].length;
+    return left > 0 ? `<button class="more" id="moreTop" onclick="loadMoreTop()">Yana koʻrsatish · ${left} ta qoldi</button>` : "";
+  };
   let h = "";
   if (tab === "local") {
     if (!topData.local.length) h = `<div class="empty">Hali hech kim qor qoʻshmadi ❄️</div>`;
-    h += topData.local.map((r, i) => `<div class="row${r.me ? " me" : ""}"><div class="rk">${medal(i)}</div>
+    h += topData.local.map((r, i) => `<div class="row${r.me ? " me" : ""}${tapCls(r)}" data-list="local" data-i="${i}"><div class="rk">${medal(i)}</div>
       <div class="av" style="background:${colorOf(r.name)};margin:0">${esc([...r.name][0])}</div>
-      <div class="rn">${esc(r.name)}${r.streak >= 2 ? ` <small>🔥${r.streak}</small>` : ""}</div><div class="rv">${r.total} kg</div></div>`).join("");
+      <div class="rn">${esc(r.name)}${r.streak >= 2 ? ` <small>🔥${r.streak}</small>` : ""}</div><div class="rv">${r.total} kg</div>${dm(r)}</div>`).join("");
+    h += more("local");
   } else {
-    h = topData.global.map((r, i) => `<div class="row${r.me ? " me" : ""}"><div class="rk">${medal(i)}</div>
-      <div class="rn">${r.isGroup ? "👥" : "👤"} ${esc(r.title)}</div><div class="rv">${r.kg} kg</div></div>`).join("")
+    h = topData.global.map((r, i) => `<div class="row${r.me ? " me" : ""}${tapCls(r)}" data-list="global" data-i="${i}"><div class="rk">${medal(i)}</div>
+      <div class="rn">${r.isGroup ? "👥" : "👤"} ${esc(r.title)}</div><div class="rv">${r.kg} kg</div>${dm(r)}</div>`).join("")
       || `<div class="empty">Hali boʻsh</div>`;
+    h += more("global");
     h += `<p class="note" style="text-align:center;margin-top:8px">📍 Sizning qor odamingiz: <b>${topData.place}-oʻrin</b> (${topData.kg} kg)</p>`;
   }
   $("topList").innerHTML = h;
@@ -595,12 +662,48 @@ function fillInvite() {
     ? "Guruh aʼzolarini oʻyinga chaqiring: havolani bosgan aʼzo darhol guruh qor odamiga qor qoʻsha oladi."
     : `Doʻstingiz havola orqali kirsa, sizga <b>+${S.rules.referral} kg</b>, unga <b>+${S.rules.welcome} kg</b> sovgʻa qor.`;
   $("invLink").textContent = S.shareLink;
+  fillStory();
 }
 $("shareBtn").onclick = () => {
   const text = S.isGroup ? "Guruhimiz qor odamiga qor qoʻsh! ⛄" : "Men Telegramda qor odam yasayapman ⛄ Qoʻshil, birga kattalashtiramiz!";
   const url = `https://t.me/share/url?url=${encodeURIComponent(S.shareLink)}&text=${encodeURIComponent(text)}`;
   haptic("impactOccurred", "light");
   tg ? tg.openTelegramLink(url) : open(url);
+};
+// ---------- story ----------
+function fillStory() {
+  const st = S.story;
+  $("storyBox").hidden = !st || S.isGroup;
+  if (!st) return;
+  $("storyBonus").textContent = "+" + st.bonus + " kg";
+  const dd = iso => iso.slice(8, 10) + "." + iso.slice(5, 7);
+  let t = `Storyingizga oʻyin rasmini va shaxsiy havolangizni qoʻying. Havoladan birinchi odam kirishi bilan sizga <b>+${st.bonus} kg</b>. ` +
+          `Storydan kirgan har bir odamga <b>+${st.joinBonus} kg</b>, birinchisiga <b>+${st.firstBonus} kg</b>!`;
+  if (st.joined) t += `<br>👥 Storyingizdan kirganlar: <b>${st.joined}</b>`;
+  if (st.next) t += `<br>✅ Bu haftalik bonusni oldingiz. Keyingisi: <b>${dd(st.next)}</b> dan.`;
+  else if (st.pending) t += `<br>⏳ Skrinshotingiz tekshirilmoqda.`;
+  else t += `<br>Hech kim kirmasa, storyingiz skrinshotini yuboring — admin tekshirib bonus beradi.`;
+  $("storyNote").innerHTML = t;
+  $("proofBtn").hidden = !!st.next || st.pending;
+}
+const botLink = arg => `https://t.me/${S.botUsername}?start=${arg}`;
+$("storyBtn").onclick = () => {
+  const st = S.story; if (!st) return;
+  haptic("impactOccurred", "medium");
+  const media = location.origin + "/story.png";
+  if (tg && tg.shareToStory && tg.isVersionAtLeast && tg.isVersionAtLeast("7.8")) {
+    const opts = { text: st.caption };
+    // havola stikeri faqat Telegram Premium'da ishlaydi
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.is_premium)
+      opts.widget_link = { url: st.link, name: "⛄ Oʻynash" };
+    try { tg.shareToStory(media, opts); return; } catch (e) {}
+  }
+  // eski Telegram yoki kompyuter: bot rasmni chatga yuboradi, uni saqlab storyga qoʻyish mumkin
+  tg ? tg.openTelegramLink(botLink("story")) : open(botLink("story"));
+};
+$("proofBtn").onclick = () => {
+  haptic("impactOccurred", "light");
+  tg ? tg.openTelegramLink(botLink("story_proof")) : open(botLink("story_proof"));
 };
 $("copyBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(S.shareLink); $("copyBtn").textContent = "✅ Nusxalandi"; haptic("notificationOccurred", "success"); }
@@ -842,6 +945,7 @@ if (!initData) {
   const quizId = startParam.startsWith("q_") ? startParam.slice(2) : qs.get("quiz");
   if (quizId) playQuiz(quizId);
   else if (qs.get("open") === "quiz") openD("quiz");
+  else if (qs.get("open") === "story") openD("invite");
 });
 })();
 </script>

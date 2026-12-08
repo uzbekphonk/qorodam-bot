@@ -138,6 +138,65 @@ async def api_tests():
     check(any(r["me"] for r in t["local"]), "O'zingiz belgilangan")
     check(len(t["global"]) >= 3 and t["place"] >= 1, f"Dunyo reytingi, guruh {t['place']}-o'rinda")
 
+    print("\n7b) Dunyo reytingida hamma chiqadi (sahifalab)")
+    async with db.w() as s:
+        for i in range(130):  # 130 ta qo'shimcha qor odam
+            await s.run("INSERT INTO snowmen(chat_id, title, is_group, kg, created_day, last_melt_day) "
+                        "VALUES(?,?,0,?,?,?)", 900000 + i, f"Oʻyinchi {i}", 1 + i % 40, "2026-01-01", "2026-12-31")
+    s_, t = await call(client, "top", MALIKA, p)
+    total = t["globalTotal"]
+    check(total >= 133 and len(t["global"]) == webapi.TOP_PAGE, f"Birinchi sahifa {len(t['global'])} ta, jami {total} ta")
+    allg, off = list(t["global"]), len(t["global"])
+    while off < total:
+        _, page = await call(client, "top", MALIKA, p, extra={"list": "global", "offset": off})
+        if not page["items"]:
+            break
+        allg += page["items"]
+        off += len(page["items"])
+    check(len(allg) == total, f"Davomini yuklab, hammasi olindi: {len(allg)} ta")
+    keys = [(x["title"], x["kg"]) for x in allg]
+    check(len(set(keys)) == len(keys), "Takrorlanish yo'q")
+    check(all(allg[i]["kg"] >= allg[i + 1]["kg"] for i in range(len(allg) - 1)), "Tartib kg bo'yicha kamayib boradi")
+    st_, page = await call(client, "top", MALIKA, p, extra={"list": "global", "offset": "abc", "limit": 100000})
+    check(st_ == 200 and len(page["items"]) <= webapi.TOP_PAGE_MAX, "Noto'g'ri offset/limit xavfsiz cheklandi")
+    _, page = await call(client, "top", MALIKA, p, extra={"list": "local", "offset": 0})
+    check(page["total"] == 3 and len(page["items"]) == 3, "Guruh ro'yxati ham sahifalanadi")
+    async with db.w() as s:
+        await s.run("DELETE FROM snowmen WHERE chat_id>=900000")
+
+    print("\n7c) Reytingdan lichkaga o'tish: faqat admin va ruxsatlilar")
+    _, t = await call(client, "top", VALI, p)
+    leak = any("uid" in r or "username" in r for r in t["local"] + t["global"])
+    check(not t["canContact"] and not leak, "Oddiy o'yinchiga ID va username umuman yuborilmaydi")
+    st_, _ = await call(client, "contact", VALI, p, extra={"uid": 1001})
+    check(st_ == 403, "Oddiy o'yinchi /api/contact dan foydalana olmaydi")
+    api.admins = lambda: {1003}  # Malika — admin
+    _, t = await call(client, "top", MALIKA, p)
+    ali_row = next(r for r in t["local"] if r["name"] == "Shoxruxbek")
+    check(t["canContact"] and ali_row.get("uid") == 1001 and ali_row.get("username") == "shoxrux",
+          "Admin o'yinchining ID va username'ini oladi")
+    _, gp = await call(client, "top", MALIKA, p, extra={"list": "global", "offset": 0})
+    check(all("uid" not in x for x in gp["items"] if x["isGroup"]), "Guruh qatorlari bosilmaydi (ID yo'q)")
+    check(any(x.get("uid") == 1001 for x in gp["items"]), "Davomi (sahifa) ham ID bilan keladi")
+    session.take()
+    st_, b = await call(client, "contact", MALIKA, p, extra={"uid": 1002})
+    msgs = session.take()
+    check(st_ == 200 and b["ok"] and any(c[0] == "text" and c[1] == 1003 and "tg://user?id=1002" in c[2] for c in msgs),
+          "Username'siz o'yinchi: bot adminga profil havolasini yubordi")
+    st_, _ = await call(client, "contact", MALIKA, p, extra={"uid": 424242})
+    check(st_ == 404, "Mavjud bo'lmagan o'yinchi rad etildi")
+    st_, _ = await call(client, "contact", MALIKA, p, extra={"uid": "abc"})
+    check(st_ == 400, "Noto'g'ri ID rad etildi")
+    await db.add_staff(1002, 1003, game.today())  # admin Valiga ruxsat berdi
+    _, t = await call(client, "top", VALI, p)
+    check(t["canContact"] and any("uid" in r for r in t["local"]), "Admin ruxsat bergan odam ham ko'radi")
+    _, st = await call(client, "state", VALI, p)
+    check(st["canContact"] is True, "state ham ruxsatni bildiradi")
+    await db.remove_staff(1002)
+    _, t = await call(client, "top", VALI, p)
+    check(not t["canContact"] and not any("uid" in r for r in t["local"]), "Ruxsat olib tashlansa, yana yashirinadi")
+    api.admins = lambda: set()
+
     print("\n8) Bosqich ko'tarilishi va guruhga e'lon")
     await db.set_kg(GROUP, 97)
     async with db.w() as s:

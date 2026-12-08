@@ -33,6 +33,16 @@ CREATE INDEX IF NOT EXISTS adds_day ON adds (chat_id, day);
 CREATE TABLE IF NOT EXISTS quiz_attempts (
     quiz_id TEXT, user_id INTEGER, answers TEXT, score INTEGER NOT NULL DEFAULT 0,
     done INTEGER NOT NULL DEFAULT 0, ts REAL, PRIMARY KEY (quiz_id, user_id));
+CREATE TABLE IF NOT EXISTS staff (user_id INTEGER PRIMARY KEY, added_by INTEGER, day TEXT);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT NOT NULL, kind TEXT NOT NULL, chat_id INTEGER);
+CREATE INDEX IF NOT EXISTS events_day ON events (day, kind);
+CREATE TABLE IF NOT EXISTS story_rewards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, day TEXT, method TEXT);
+CREATE TABLE IF NOT EXISTS story_subs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, file_id TEXT, status TEXT, ts REAL, reviewer INTEGER);
+CREATE TABLE IF NOT EXISTS story_joins (joiner_id INTEGER PRIMARY KEY, owner_id INTEGER, day TEXT, bonus INTEGER);
+CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 """
 
 PG_SCHEMA = """
@@ -62,6 +72,21 @@ CREATE INDEX IF NOT EXISTS adds_day ON adds (chat_id, day);
 ALTER TABLE members ADD COLUMN IF NOT EXISTS last_ts DOUBLE PRECISION;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS notified INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS notify INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TEXT;
+UPDATE users SET last_seen=created_day WHERE last_seen IS NULL;
+-- admin ruxsat bergan odamlar (reytingdan o'yinchilarga yozish)
+CREATE TABLE IF NOT EXISTS staff (user_id BIGINT PRIMARY KEY, added_by BIGINT, day TEXT);
+-- statistika uchun: kim keldi, kim botni blokladi, qaysi guruh qo'shdi/chiqardi
+CREATE TABLE IF NOT EXISTS events (
+    id BIGSERIAL PRIMARY KEY, day TEXT NOT NULL, kind TEXT NOT NULL, chat_id BIGINT);
+CREATE INDEX IF NOT EXISTS events_day ON events (day, kind);
+-- story bonuslari
+CREATE TABLE IF NOT EXISTS story_rewards (
+    id BIGSERIAL PRIMARY KEY, user_id BIGINT, day TEXT, method TEXT);
+CREATE TABLE IF NOT EXISTS story_subs (
+    id BIGSERIAL PRIMARY KEY, user_id BIGINT, file_id TEXT, status TEXT, ts DOUBLE PRECISION, reviewer BIGINT);
+CREATE TABLE IF NOT EXISTS story_joins (joiner_id BIGINT PRIMARY KEY, owner_id BIGINT, day TEXT, bonus INTEGER);
+CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 """
 
 # eski kunlik jadvaldan (contributions) yangi jadvalga (adds) bir martalik ko'chirish
@@ -97,11 +122,13 @@ class _Sqlite:
                       "ALTER TABLE users ADD COLUMN bonus_chances INTEGER NOT NULL DEFAULT 0",
                       "ALTER TABLE members ADD COLUMN last_ts REAL",
                       "ALTER TABLE members ADD COLUMN notified INTEGER NOT NULL DEFAULT 1",
-                      "ALTER TABLE users ADD COLUMN notify INTEGER NOT NULL DEFAULT 1"):
+                      "ALTER TABLE users ADD COLUMN notify INTEGER NOT NULL DEFAULT 1",
+                      "ALTER TABLE users ADD COLUMN last_seen TEXT"):
             try:  # eski bazalar uchun yangi ustunlar
                 await self.conn.execute(alter)
             except Exception:
                 pass
+        await self.conn.execute("UPDATE users SET last_seen=created_day WHERE last_seen IS NULL")
         cur = await self.conn.execute("SELECT (SELECT COUNT(*) FROM adds), (SELECT COUNT(*) FROM contributions)")
         n_adds, n_old = await cur.fetchone()
         if n_adds == 0 and n_old > 0:
@@ -207,30 +234,82 @@ class DB:
         """Foydalanuvchini saqlaydi. Yangi bo'lsa True qaytaradi."""
         async with self.w() as s:
             if await s.one("SELECT 1 FROM users WHERE user_id=?", user_id):
-                await s.run("UPDATE users SET first_name=?, username=? WHERE user_id=?", first_name, username, user_id)
+                await s.run("UPDATE users SET first_name=?, username=?, last_seen=? WHERE user_id=?",
+                            first_name, username, day.isoformat(), user_id)
                 return False
-            await s.run("INSERT INTO users(user_id, first_name, username, created_day) VALUES(?,?,?,?)",
-                        user_id, first_name, username, day.isoformat())
+            await s.run("INSERT INTO users(user_id, first_name, username, created_day, last_seen) VALUES(?,?,?,?,?)",
+                        user_id, first_name, username, day.isoformat(), day.isoformat())
+            await self._event(s, day, "user_new", user_id)
             return True
 
     async def all_user_ids(self) -> list:
         return [r["user_id"] for r in await self._all("SELECT user_id FROM users ORDER BY user_id")]
 
-    async def stats(self, today: str, week_ago: str) -> dict:
-        q = lambda sql, *a: self._one(sql, *a)
-        r = {}
-        r["users"] = (await q("SELECT COUNT(*) AS c FROM users"))["c"]
-        r["new_today"] = (await q("SELECT COUNT(*) AS c FROM users WHERE created_day=?", today))["c"]
-        r["new_week"] = (await q("SELECT COUNT(*) AS c FROM users WHERE created_day>=?", week_ago))["c"]
-        r["referred"] = (await q("SELECT COUNT(*) AS c FROM users WHERE referred_by IS NOT NULL"))["c"]
-        r["groups"] = (await q("SELECT COUNT(*) AS c FROM snowmen WHERE is_group=1"))["c"]
-        r["kg_total"] = (await q("SELECT COALESCE(SUM(kg),0) AS c FROM snowmen"))["c"]
-        r["adds_total"] = (await q("SELECT COUNT(*) AS c FROM adds"))["c"]
-        r["adds_today"] = (await q("SELECT COUNT(*) AS c FROM adds WHERE day=?", today))["c"]
-        r["active_today"] = (await q("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE day=?", today))["c"]
-        r["active_week"] = (await q("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE day>=?", week_ago))["c"]
-        r["quizzes"] = (await q("SELECT COUNT(*) AS c FROM quizzes"))["c"]
-        r["attempts"] = (await q("SELECT COUNT(*) AS c FROM quiz_attempts WHERE done=1"))["c"]
+    async def stats(self, day: date) -> dict:
+        """Admin statistikasi (📊). Hamma so'rovlar SQLite va PostgreSQL'da bir xil ishlaydi."""
+        d = day.isoformat()
+        d7 = (day - timedelta(days=6)).isoformat()    # bugun bilan birga 7 kun
+        d30 = (day - timedelta(days=29)).isoformat()
+
+        async def val(sql, *a):
+            row = await self._one(sql, *a)
+            return (row["c"] if row else 0) or 0
+
+        seen = "COALESCE(last_seen, created_day)"
+        r = {
+            "users": await val("SELECT COUNT(*) AS c FROM users"),
+            "new_today": await val("SELECT COUNT(*) AS c FROM users WHERE created_day=?", d),
+            "new_7": await val("SELECT COUNT(*) AS c FROM users WHERE created_day>=?", d7),
+            "new_30": await val("SELECT COUNT(*) AS c FROM users WHERE created_day>=?", d30),
+            "seen_today": await val(f"SELECT COUNT(*) AS c FROM users WHERE {seen}=?", d),
+            "seen_7": await val(f"SELECT COUNT(*) AS c FROM users WHERE {seen}>=?", d7),
+            "seen_30": await val(f"SELECT COUNT(*) AS c FROM users WHERE {seen}>=?", d30),
+            "players_today": await val("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE day=?", d),
+            "players_7": await val("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE day>=?", d7),
+            "blocked": await val("SELECT COUNT(*) AS c FROM snowmen WHERE is_group=0 AND active=0"),
+            "groups": await val("SELECT COUNT(*) AS c FROM snowmen WHERE is_group=1"),
+            "groups_active": await val("SELECT COUNT(*) AS c FROM snowmen WHERE is_group=1 AND active=1"),
+            "adds_today": await val("SELECT COUNT(*) AS c FROM adds WHERE day=?", d),
+            "kg_today": await val("SELECT COALESCE(SUM(amount),0) AS c FROM adds WHERE day=?", d),
+            "adds_total": await val("SELECT COUNT(*) AS c FROM adds"),
+            "kg_added_all": await val("SELECT COALESCE(SUM(amount),0) AS c FROM adds"),
+            "kg_now": await val("SELECT COALESCE(SUM(kg),0) AS c FROM snowmen"),
+            "referrals": await val("SELECT COUNT(*) AS c FROM users WHERE referred_by IS NOT NULL"),
+            "notify_off": await val("SELECT COUNT(*) AS c FROM users WHERE notify=0"),
+            "quizzes": await val("SELECT COUNT(*) AS c FROM quizzes"),
+            "attempts": await val("SELECT COUNT(*) AS c FROM quiz_attempts WHERE done=1"),
+            "staff": await val("SELECT COUNT(*) AS c FROM staff"),
+            "story_rewards_7": await val("SELECT COUNT(*) AS c FROM story_rewards WHERE day>=?", d7),
+            "story_link_7": await val("SELECT COUNT(*) AS c FROM story_rewards WHERE day>=? AND method='link'", d7),
+            "story_pending": await val("SELECT COUNT(*) AS c FROM story_subs WHERE status='pending'"),
+            "story_joins_7": await val("SELECT COUNT(*) AS c FROM story_joins WHERE day>=?", d7),
+            "story_joins_all": await val("SELECT COUNT(*) AS c FROM story_joins"),
+        }
+        r["alive"] = r["users"] - r["blocked"]
+        ev = {}
+        for row in await self._all(
+                """SELECT kind, SUM(CASE WHEN day=? THEN 1 ELSE 0 END) AS t, COUNT(*) AS w
+                   FROM events WHERE day>=? GROUP BY kind""", d, d7):
+            ev[row["kind"]] = (int(row["t"] or 0), int(row["w"] or 0))
+        r["events"] = ev
+        big = await self._one("SELECT title, kg, is_group FROM snowmen ORDER BY kg DESC LIMIT 1")
+        r["biggest"] = dict(big) if big else None
+        top_ref = await self._one(
+            """SELECT u.first_name, COUNT(*) AS c FROM users r JOIN users u ON u.user_id=r.referred_by
+               GROUP BY r.referred_by, u.first_name ORDER BY c DESC LIMIT 1""")
+        r["top_referrer"] = dict(top_ref) if top_ref else None
+        stages = [0] * len(game.STAGES)
+        for row in await self._all("SELECT kg FROM snowmen WHERE active=1"):
+            stages[game.stage_index(row["kg"])] += 1
+        r["stages"] = stages
+        new_by_day = {row["day"]: row["c"] for row in await self._all(
+            "SELECT created_day AS day, COUNT(*) AS c FROM users WHERE created_day>=? GROUP BY created_day", d7)}
+        players_by_day = {row["day"]: row["c"] for row in await self._all(
+            "SELECT day, COUNT(DISTINCT user_id) AS c FROM adds WHERE day>=? GROUP BY day", d7)}
+        r["days"] = []
+        for i in range(6, -1, -1):
+            dd = (day - timedelta(days=i)).isoformat()
+            r["days"].append({"day": dd, "new": new_by_day.get(dd, 0), "players": players_by_day.get(dd, 0)})
         return r
 
     async def get_user(self, user_id: int):
@@ -246,20 +325,38 @@ class DB:
     # ---------- qor odamlar ----------
     async def get_snowman(self, chat_id: int, title: str, is_group: bool, day: date):
         async with self.w() as s:
-            row = await s.one("SELECT chat_id FROM snowmen WHERE chat_id=?", chat_id)
+            row = await s.one("SELECT is_group, active FROM snowmen WHERE chat_id=?", chat_id)
             if row is None:
                 await s.run("INSERT INTO snowmen(chat_id, title, is_group, created_day, last_melt_day) VALUES(?,?,?,?,?)",
                             chat_id, title, int(is_group), day.isoformat(), day.isoformat())
+                if is_group:
+                    await self._event(s, day, "group_add", chat_id)
             else:
+                if not row["active"]:  # botni bloklagan / guruhdan chiqarilgan edi, qaytib keldi
+                    await self._event(s, day, "group_add" if row["is_group"] else "user_return", chat_id)
                 await s.run("UPDATE snowmen SET title=?, active=1 WHERE chat_id=?", title, chat_id)
             return await s.one("SELECT * FROM snowmen WHERE chat_id=?", chat_id)
 
     async def snowman(self, chat_id: int):
         return await self._one("SELECT * FROM snowmen WHERE chat_id=?", chat_id)
 
-    async def set_active(self, chat_id: int, active: bool):
+    async def set_active(self, chat_id: int, active: bool) -> bool:
+        """Holat o'zgarsa, statistikaga hodisa yozadi va True qaytaradi."""
         async with self.w() as s:
+            row = await s.one("SELECT is_group, active FROM snowmen WHERE chat_id=?", chat_id)
+            if row is None or bool(row["active"]) == active:
+                return False
             await s.run("UPDATE snowmen SET active=? WHERE chat_id=?", int(active), chat_id)
+            if row["is_group"]:
+                kind = "group_add" if active else "group_remove"
+            else:
+                kind = "user_return" if active else "user_block"
+            await self._event(s, game.today(), kind, chat_id)
+            return True
+
+    @staticmethod
+    async def _event(s, day: date, kind: str, chat_id: int):
+        await s.run("INSERT INTO events(day, kind, chat_id) VALUES(?,?,?)", day.isoformat(), kind, chat_id)
 
     async def add_bonus(self, chat_id: int, amount: int) -> int:
         async with self.w() as s:
@@ -347,19 +444,60 @@ class DB:
         return (await self._one("SELECT COUNT(DISTINCT user_id) AS c FROM adds WHERE chat_id=? AND day=?",
                                 chat_id, day.isoformat()))["c"]
 
-    async def top_members(self, chat_id: int, limit: int = 10):
+    async def top_members(self, chat_id: int, limit: int = 10, offset: int = 0):
         return await self._all(
-            """SELECT m.user_id, m.total, m.streak, u.first_name FROM members m
+            """SELECT m.user_id, m.total, m.streak, u.first_name, u.username FROM members m
                LEFT JOIN users u ON u.user_id=m.user_id
-               WHERE m.chat_id=? ORDER BY m.total DESC LIMIT ?""", chat_id, limit)
+               WHERE m.chat_id=? ORDER BY m.total DESC, m.user_id LIMIT ? OFFSET ?""", chat_id, limit, offset)
 
-    async def top_snowmen(self, limit: int = 10):
+    async def count_members(self, chat_id: int) -> int:
+        return (await self._one("SELECT COUNT(*) AS c FROM members WHERE chat_id=?", chat_id))["c"]
+
+    async def top_snowmen(self, limit: int = 10, offset: int = 0):
         return await self._all(
-            "SELECT chat_id, title, is_group, kg FROM snowmen WHERE kg>0 ORDER BY kg DESC, chat_id LIMIT ?", limit)
+            """SELECT s.chat_id, s.title, s.is_group, s.kg, u.username FROM snowmen s
+               LEFT JOIN users u ON u.user_id=s.chat_id AND s.is_group=0
+               WHERE s.kg>0 ORDER BY s.kg DESC, s.chat_id LIMIT ? OFFSET ?""", limit, offset)
+
+    async def count_snowmen(self) -> int:
+        return (await self._one("SELECT COUNT(*) AS c FROM snowmen WHERE kg>0"))["c"]
 
     async def place_of(self, chat_id: int) -> int:
         return (await self._one(
             "SELECT 1 + COUNT(*) AS p FROM snowmen WHERE kg > (SELECT kg FROM snowmen WHERE chat_id=?)", chat_id))["p"]
+
+    # ---------- ruxsatlar: reytingdan o'yinchilarga yozish ----------
+    async def find_user(self, ref: str):
+        """ID (123456) yoki @username bo'yicha botdan foydalangan odamni topadi."""
+        ref = (ref or "").strip()
+        if ref.lstrip("-").isdigit():
+            return await self.get_user(int(ref))
+        name = ref.lstrip("@")
+        if not name:
+            return None
+        return await self._one("SELECT * FROM users WHERE LOWER(username)=LOWER(?) ORDER BY user_id LIMIT 1", name)
+
+    async def add_staff(self, user_id: int, added_by: int, day: date) -> bool:
+        async with self.w() as s:
+            if await s.one("SELECT 1 FROM staff WHERE user_id=?", user_id):
+                return False
+            await s.run("INSERT INTO staff(user_id, added_by, day) VALUES(?,?,?)", user_id, added_by, day.isoformat())
+            return True
+
+    async def remove_staff(self, user_id: int) -> bool:
+        async with self.w() as s:
+            if not await s.one("SELECT 1 FROM staff WHERE user_id=?", user_id):
+                return False
+            await s.run("DELETE FROM staff WHERE user_id=?", user_id)
+            return True
+
+    async def is_staff(self, user_id: int) -> bool:
+        return await self._one("SELECT 1 FROM staff WHERE user_id=?", user_id) is not None
+
+    async def staff_list(self):
+        return await self._all(
+            """SELECT s.user_id, s.day, u.first_name, u.username FROM staff s
+               LEFT JOIN users u ON u.user_id=s.user_id ORDER BY s.day, s.user_id""")
 
     # ---------- qo'shimcha imkoniyatlar ----------
     async def add_chances(self, user_id: int, n: int = 1) -> int:
@@ -491,3 +629,90 @@ class DB:
                     melted.append({"chat_id": r["chat_id"], "lost": lost, "kg": kg,
                                    "is_group": bool(r["is_group"]), "active": bool(r["active"])})
         return melted
+
+
+    # ---------- story bonuslari ----------
+    @staticmethod
+    async def _story_next(s, user_id: int, day: date):
+        """Story bonusini qachon yana olish mumkin: None — hozir mumkin, aks holda sana."""
+        row = await s.one("SELECT MAX(day) AS d FROM story_rewards WHERE user_id=?", user_id)
+        if not row or not row["d"]:
+            return None
+        nxt = date.fromisoformat(row["d"]) + timedelta(days=game.STORY_PERIOD_DAYS)
+        return nxt if day < nxt else None
+
+    async def story_next(self, user_id: int, day: date):
+        async with self.b.session() as s:
+            return await self._story_next(s, user_id, day)
+
+    async def _story_reward(self, s, user_id: int, day: date, method: str):
+        """Story egasiga +30 kg (haftada bir marta). Berilsa yangi kg, aks holda None."""
+        if await self._story_next(s, user_id, day) is not None:
+            return None
+        sm = await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id)
+        if sm is None:
+            return None
+        await s.run("INSERT INTO story_rewards(user_id, day, method) VALUES(?,?,?)", user_id, day.isoformat(), method)
+        await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?",
+                    game.STORY_BONUS, game.STORY_BONUS, user_id)
+        return (await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id))["kg"]
+
+    async def story_join(self, owner_id: int, joiner_id: int, day: date):
+        """Storydagi havola orqali yangi odam keldi.
+
+        Kirgan odamga +20 kg (shu storydan birinchi bo'lsa +50 kg). Story egasiga, agar bu hafta
+        hali olmagan bo'lsa, +30 kg avtomatik beriladi (havoladan odam kelgani — story turgani isboti).
+        """
+        week_ago = (day - timedelta(days=game.STORY_PERIOD_DAYS - 1)).isoformat()
+        async with self.w() as s:
+            if await s.one("SELECT 1 FROM story_joins WHERE joiner_id=?", joiner_id):
+                return None
+            first = await s.one("SELECT 1 FROM story_joins WHERE owner_id=? AND day>=?", owner_id, week_ago) is None
+            bonus = game.STORY_FIRST_BONUS if first else game.STORY_JOIN_BONUS
+            await s.run("INSERT INTO story_joins(joiner_id, owner_id, day, bonus) VALUES(?,?,?,?)",
+                        joiner_id, owner_id, day.isoformat(), bonus)
+            await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?", bonus, bonus, joiner_id)
+            owner_kg = await self._story_reward(s, owner_id, day, "link")
+            return {"bonus": bonus, "first": first, "owner_reward": owner_kg is not None, "owner_kg": owner_kg}
+
+    async def story_joined_count(self, owner_id: int) -> int:
+        return (await self._one("SELECT COUNT(*) AS c FROM story_joins WHERE owner_id=?", owner_id))["c"]
+
+    async def story_await(self, user_id: int, now: float | None = None):
+        """Foydalanuvchi «skrinshot yuboraman» dedi: keyingi rasmini kutamiz."""
+        now = time.time() if now is None else now
+        async with self.w() as s:
+            await s.run("DELETE FROM story_subs WHERE user_id=? AND status='awaiting'", user_id)
+            await s.run("INSERT INTO story_subs(user_id, file_id, status, ts) VALUES(?,?,?,?)",
+                        user_id, None, "awaiting", now)
+
+    async def story_submit(self, user_id: int, file_id: str, now: float | None = None):
+        """Skrinshot keldi. Kutilayotgan bo'lsa ariza raqamini, aks holda None qaytaradi."""
+        now = time.time() if now is None else now
+        async with self.w() as s:
+            row = await s.one("SELECT id FROM story_subs WHERE user_id=? AND status='awaiting' AND ts>=? "
+                              "ORDER BY id DESC LIMIT 1", user_id, now - game.STORY_PROOF_WAIT)
+            if row is None:
+                return None
+            await s.run("UPDATE story_subs SET status='pending', file_id=?, ts=? WHERE id=?", file_id, now, row["id"])
+            return row["id"]
+
+    async def story_has_pending(self, user_id: int) -> bool:
+        return await self._one("SELECT 1 FROM story_subs WHERE user_id=? AND status='pending'", user_id) is not None
+
+    async def story_review(self, sub_id: int, approve: bool, reviewer: int, day: date):
+        """Admin skrinshotni ko'rdi. Natija: dict(status, user_id, kg) yoki None (ariza yo'q)."""
+        async with self.w() as s:
+            row = await s.one("SELECT user_id, status FROM story_subs WHERE id=?", sub_id)
+            if row is None:
+                return None
+            uid = row["user_id"]
+            if row["status"] != "pending":
+                return {"status": "already", "was": row["status"], "user_id": uid, "kg": None}
+            if not approve:
+                await s.run("UPDATE story_subs SET status='rejected', reviewer=? WHERE id=?", reviewer, sub_id)
+                return {"status": "rejected", "user_id": uid, "kg": None}
+            kg = await self._story_reward(s, uid, day, "admin")
+            status = "approved" if kg is not None else "dup"   # dup — bu hafta allaqachon olgan
+            await s.run("UPDATE story_subs SET status=?, reviewer=? WHERE id=?", status, reviewer, sub_id)
+            return {"status": status, "user_id": uid, "kg": kg}

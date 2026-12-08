@@ -3,6 +3,7 @@
 Har bir so'rovda Telegram yuborgan initData imzosi tekshiriladi, shuning uchun
 foydalanuvchi o'zini boshqa odam qilib ko'rsata olmaydi.
 """
+import asyncio
 import json
 import logging
 import os
@@ -14,12 +15,17 @@ from aiogram import Bot
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 
 import game
+import render
 import rewards
 import texts
 
 log = logging.getLogger("qorodam.web")
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "webapp")
 INIT_DATA_MAX_AGE = 24 * 3600
+MEMBER_CACHE_SEC = 120
+MEMBER_CACHE_MAX = 5000
+TOP_PAGE = 50          # reytingda bir martada nechta qator yuboriladi
+TOP_PAGE_MAX = 100
 
 
 def encode_group(chat_id: int) -> str:
@@ -39,13 +45,16 @@ def decode_group(param: str):
 
 
 class Api:
-    def __init__(self, bot: Bot, db, token: str, bot_username_getter, webapp_url_getter=lambda: ""):
+    def __init__(self, bot: Bot, db, token: str, bot_username_getter, webapp_url_getter=lambda: "",
+                 admin_ids_getter=lambda: set()):
         self.bot = bot
+        self.admins = admin_ids_getter
         self.db = db
         self.token = token
         self.username = bot_username_getter
         self.webapp_url = webapp_url_getter
         self._member_cache = {}
+        self._story_png = {}
 
     # ---------- xavfsizlik ----------
     def parse(self, init_data: str):
@@ -59,10 +68,15 @@ class Api:
             raise web.HTTPUnauthorized(text=json.dumps({"error": "expired"}), content_type="application/json")
         return data
 
-    async def is_member(self, chat_id: int, user_id: int) -> bool:
+    async def can_contact(self, user_id: int) -> bool:
+        """Reytingdagi o'yinchilarning lichkasiga o'tish: faqat admin va admin ruxsat berganlar."""
+        return user_id in self.admins() or await self.db.is_staff(user_id)
+
+    async def is_member(self, chat_id: int, user_id: int, fresh: bool = False) -> bool:
+        """fresh=True bo'lsa, xotiraga qaramasdan Telegram'dan qayta so'raydi (qor qo'shishda)."""
         key = (chat_id, user_id)
         hit = self._member_cache.get(key)
-        if hit and time.time() - hit[1] < 600:
+        if not fresh and hit and time.time() - hit[1] < MEMBER_CACHE_SEC:
             return hit[0]
         try:
             m = await self.bot.get_chat_member(chat_id, user_id)
@@ -70,10 +84,15 @@ class Api:
         except Exception as e:  # bot guruhda emas yoki guruh yo'q
             log.info("a'zolikni tekshirib bo'lmadi %s %s: %s", chat_id, user_id, e)
             ok = False
+        if len(self._member_cache) >= MEMBER_CACHE_MAX:
+            now = time.time()
+            self._member_cache = {k: v for k, v in self._member_cache.items() if now - v[1] < MEMBER_CACHE_SEC}
+            if len(self._member_cache) >= MEMBER_CACHE_MAX:
+                self._member_cache.clear()
         self._member_cache[key] = (ok, time.time())
         return ok
 
-    async def context(self, request):
+    async def context(self, request, fresh: bool = False):
         """So'rovdan foydalanuvchi va qaysi qor odam ekanini aniqlaydi."""
         body = await request.json()
         data = self.parse(body.get("initData", ""))
@@ -84,7 +103,7 @@ class Api:
         group_id = decode_group(param)
         if group_id is not None:
             sm = await self.db.snowman(group_id)
-            if sm is None or not await self.is_member(group_id, user.id):
+            if sm is None or not await self.is_member(group_id, user.id, fresh):
                 raise web.HTTPForbidden(text=json.dumps({"error": "not_member"}), content_type="application/json")
             chat_id, is_group = group_id, True
         else:
@@ -94,6 +113,9 @@ class Api:
                 ref_id = 0
                 if param.startswith("ref_") and param[4:].isdigit():
                     ref_id = int(param[4:])
+                elif param.startswith("s_") and param[2:].isdigit():  # storydagi havoladan keldi
+                    await rewards.give_story_join(self.bot, self.db, user.id, user.first_name, int(param[2:]),
+                                                  self.webapp_url())
                 elif param.startswith("q_"):  # viktorina havolasi orqali kelgan yangi o'yinchi ham taklif hisoblanadi
                     quiz = await self.db.get_quiz(param[2:])
                     ref_id = quiz["owner_id"] if quiz else 0
@@ -148,10 +170,28 @@ class Api:
             "botUsername": username,
             "groupLink": f"https://t.me/{username}?startgroup=play",
             "invited": await self.db.referral_count(user.id),
+            "canContact": await self.can_contact(user.id),
+            "story": await self.story_state(user.id, day),
             "rules": {"referral": game.REFERRAL_BONUS, "welcome": game.WELCOME_BONUS,
                       "quizSizes": list(game.QUIZ_SIZES)},
             "quiz": {"id": quiz["id"], "link": self.quiz_link(quiz["id"]), "answered": quiz_done} if quiz else None,
         }
+
+    async def story_state(self, user_id: int, day):
+        nxt = await self.db.story_next(user_id, day)
+        link = f"https://t.me/{self.username()}?start=s_{user_id}"
+        return {"link": link, "caption": texts.story_caption(link), "next": nxt.isoformat() if nxt else None,
+                "bonus": game.STORY_BONUS, "joinBonus": game.STORY_JOIN_BONUS, "firstBonus": game.STORY_FIRST_BONUS,
+                "joined": await self.db.story_joined_count(user_id),
+                "pending": await self.db.story_has_pending(user_id)}
+
+    async def h_story_png(self, request):
+        """Storyga qo'yiladigan 9:16 rasm (Telegram shareToStory shu manzildan oladi)."""
+        name = self.username() or "QorOdam_ai"
+        if self._story_png.get("name") != name:
+            self._story_png = {"name": name, "png": await asyncio.to_thread(render.render_story, name)}
+        return web.Response(body=self._story_png["png"], content_type="image/png",
+                            headers={"Cache-Control": "public, max-age=3600"})
 
     def quiz_link(self, quiz_id: str) -> str:
         # ?start= bot orqali ochiladi — BotFather'da Mini App sozlanmagan bo'lsa ham ishlaydi
@@ -163,7 +203,7 @@ class Api:
         return web.json_response(await self.state(ctx))
 
     async def h_add(self, request):
-        ctx = await self.context(request)
+        ctx = await self.context(request, fresh=True)
         res = await self.db.add_snow(ctx["chat_id"], ctx["user"].id, ctx["day"])
         if res is None:  # bugungi qor qo'shilgan — qo'shimcha imkoniyat bo'lsa, o'shani ishlatamiz
             res = await self.db.use_bonus(ctx["chat_id"], ctx["user"].id)
@@ -261,19 +301,73 @@ class Api:
         res["chances"] = await self.db.chances(user.id)
         return web.json_response(res)
 
+    @staticmethod
+    def _page_args(body: dict):
+        """Sahifalash: offset (nechanchidan) va limit (nechta, ko'pi bilan TOP_PAGE_MAX)."""
+        def num(key, default):
+            try:
+                return int(body.get(key, default))
+            except (TypeError, ValueError):
+                return default
+        offset = max(num("offset", 0), 0)
+        limit = min(max(num("limit", TOP_PAGE), 1), TOP_PAGE_MAX)
+        return offset, limit
+
     async def h_top(self, request):
         ctx = await self.context(request)
-        chat_id = ctx["chat_id"]
-        local = await self.db.top_members(chat_id, 20)
-        glob = await self.db.top_snowmen(20)
+        chat_id, me = ctx["chat_id"], ctx["user"].id
+        offset, limit = self._page_args(ctx["body"])
+        which = ctx["body"].get("list")  # "local" / "global" — faqat bittasining davomi; bo'sh — ikkalasining boshi
+        # ID va username faqat ruxsati borlarga yuboriladi, boshqalar ularni umuman ko'rmaydi
+        contact = await self.can_contact(me)
+
+        def who(uid, username):
+            return {"uid": uid, "username": username} if contact else {}
+
+        def local_rows(rows):
+            return [{"name": r["first_name"] or "Oʻyinchi", "total": r["total"], "streak": r["streak"],
+                     "me": r["user_id"] == me, **who(r["user_id"], r["username"])} for r in rows]
+
+        def global_rows(rows):
+            return [{"title": r["title"], "kg": r["kg"], "isGroup": bool(r["is_group"]),
+                     "me": r["chat_id"] == chat_id,
+                     **(who(r["chat_id"], r["username"]) if not r["is_group"] else {})} for r in rows]
+
+        if which == "local":
+            return web.json_response({"list": "local", "offset": offset, "total": await self.db.count_members(chat_id),
+                                      "items": local_rows(await self.db.top_members(chat_id, limit, offset))})
+        if which == "global":
+            return web.json_response({"list": "global", "offset": offset, "total": await self.db.count_snowmen(),
+                                      "items": global_rows(await self.db.top_snowmen(limit, offset))})
         sm = await self.db.snowman(chat_id)
         return web.json_response({
-            "local": [{"name": r["first_name"] or "Oʻyinchi", "total": r["total"], "streak": r["streak"],
-                       "me": r["user_id"] == ctx["user"].id} for r in local],
-            "global": [{"title": r["title"], "kg": r["kg"], "isGroup": bool(r["is_group"]),
-                        "me": r["chat_id"] == chat_id} for r in glob],
+            "local": local_rows(await self.db.top_members(chat_id, limit)),
+            "localTotal": await self.db.count_members(chat_id),
+            "global": global_rows(await self.db.top_snowmen(limit)),
+            "globalTotal": await self.db.count_snowmen(),
             "place": await self.db.place_of(chat_id), "kg": sm["kg"], "isGroup": ctx["is_group"],
+            "canContact": contact,
         })
+
+    async def h_contact(self, request):
+        """Username'i yo'q o'yinchi: bot so'ragan odamga profil havolasini yuboradi."""
+        ctx = await self.context(request)
+        me = ctx["user"].id
+        if not await self.can_contact(me):
+            raise web.HTTPForbidden(text=json.dumps({"error": "no_access"}), content_type="application/json")
+        try:
+            uid = int(ctx["body"].get("uid"))
+        except (TypeError, ValueError):
+            raise web.HTTPBadRequest(text=json.dumps({"error": "bad_uid"}), content_type="application/json")
+        target = await self.db.get_user(uid)
+        if target is None:
+            raise web.HTTPNotFound(text=json.dumps({"error": "not_found"}), content_type="application/json")
+        try:
+            await self.bot.send_message(me, texts.contact_card(target), disable_web_page_preview=True)
+        except Exception as e:
+            log.info("bog'lanish havolasi yuborilmadi: %s", e)
+            return web.json_response({"ok": False, "reason": "cant_send", "username": target["username"]})
+        return web.json_response({"ok": True, "username": target["username"]})
 
     async def h_index(self, request):
         return web.FileResponse(os.path.join(WEB_DIR, "index.html"),
@@ -287,9 +381,11 @@ def make_app(api: Api) -> web.Application:
     app = web.Application(client_max_size=64 * 1024)
     app.router.add_get("/", api.h_index)
     app.router.add_get("/health", api.h_health)
+    app.router.add_get("/story.png", api.h_story_png)
     app.router.add_post("/api/state", api.h_state)
     app.router.add_post("/api/add", api.h_add)
     app.router.add_post("/api/top", api.h_top)
+    app.router.add_post("/api/contact", api.h_contact)
     app.router.add_post("/api/quiz/create", api.h_quiz_create)
     app.router.add_post("/api/quiz/mine", api.h_quiz_mine)
     app.router.add_post("/api/quiz/get", api.h_quiz_get)

@@ -53,12 +53,37 @@ Botni guruhga qo'shing va `/qorodam` yozing. Chiqqan **⛄ O'ynash** tugmasini b
 | `/qor` | Chatning o'zidan qor qo'shish |
 | `/reyting` | Reyting |
 | `/yordam` | Qoidalar |
+| `/story` | Storyga qo'yish yo'riqnomasi va 9:16 rasm |
+| `/stat` | 📊 Statistika (faqat admin) |
+| `/ruxsat` | Reytingdan yozish ruxsatlari: `/ruxsat @username` yoki `/ruxsat 123456` (faqat admin) |
+| `/ruxsat_ol` | Ruxsatni olib tashlash: `/ruxsat_ol @username` (faqat admin) |
+| `/post` | Hammaga post yuborish (faqat admin) |
+
+Admin — Render > Environment dagi `ADMIN_IDS` (Telegram ID, bir nechta bo'lsa vergul bilan).
+
+## Story bonusi
+
+- Har bir o'yinchining shaxsiy story havolasi bor: `t.me/<bot>?start=s_<ID>`. Mini App'dagi **📲 Storyga qo'yish**
+  tugmasi Telegram story oynasini 9:16 rasm va shu havola bilan ochadi (`/story.png`).
+- Havoladan birinchi odam kirishi bilan story egasiga **+30 kg** (avtomatik). Hech kim kirmasa, egasi skrinshot yuboradi —
+  admin yoki `/ruxsat` berilgan odam ✅ bossa **+30 kg**. Story bonusi **7 kunda 1 marta**.
+- Storydan kirgan har bir yangi odamga **+20 kg**, birinchisiga **+50 kg**. Story egasi har biri uchun odatdagi taklif bonusini oladi.
+- Telegram botlarga storyni ko'rishga ruxsat bermaydi, shuning uchun tekshiruv havola yoki skrinshot orqali.
+
+## Admin statistikasi va reyting
+
+- Admin kartasida **📊 Statistika**: foydalanuvchilar, faollar, kirdi/chiqdi (bloklaganlar, qaytganlar, guruhlar),
+  qor, takliflar, story, viktorina, bosqichlar va 7 kunlik jadval.
+- Mini App reytingida hamma o'yinchilar ko'rinadi (50 tadan yuklanadi). Admin va ruxsat berilganlar o'yinchi ustiga
+  bossa, uning lichkasi ochiladi; boshqalarga ID va username yuborilmaydi.
 
 ## Sinash
 
 ```
 python tests/simulate.py        # bot buyruqlari, guruh, taklif, erish
 python tests/test_miniapp.py    # Mini App API, xavfsizlik, ekran skrinshotlari
+python tests/test_admin.py      # statistika, ruxsatlar, tuzatishlar
+python tests/test_story.py      # story bonuslari
 ```
 
 ## Fayllar

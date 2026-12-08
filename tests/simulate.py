@@ -110,7 +110,7 @@ async def fresh_db():
     if url:
         import asyncpg
         c = await asyncpg.connect(url)
-        await c.execute("DROP TABLE IF EXISTS users, snowmen, members, contributions, adds, quizzes, quiz_attempts")
+        await c.execute("DROP TABLE IF EXISTS users, snowmen, members, contributions, adds, quizzes, quiz_attempts, staff, events, story_rewards, story_subs, story_joins")
         await c.close()
     d = DB(":memory:", url=url)
     await d.open()
