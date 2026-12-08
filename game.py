@@ -27,6 +27,11 @@ MAX_STREAK_BONUS = 5
 QUIZ_SIZES = (5, 10, 15)
 QUIZ_SIZE = 5            # standart
 QUIZ_REWARD_SCORE = 4    # 5 talikda kamida 4 ta (har qanday o'lchamda 80%)
+STORY_BONUS = 30          # storyga qo'ygan odamga (haftada 1 marta)
+STORY_JOIN_BONUS = 20     # storydagi havoladan kirgan yangi odamga
+STORY_FIRST_BONUS = 50    # storydan birinchi bo'lib kirgan odamga
+STORY_PERIOD_DAYS = 7     # story bonusi necha kunda bir marta
+STORY_PROOF_WAIT = 3600   # «skrinshot yuboring» deganidan keyin necha soniya kutiladi
 COOLDOWN = 2 * 3600      # qor qo'shish orasidagi vaqt (soniya)
 QUIET_START, QUIET_END = 23, 8   # bu soatlarda eslatma yuborilmaydi (Toshkent vaqti)
 

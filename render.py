@@ -3,6 +3,7 @@ import io
 import math
 import os
 import random
+import unicodedata
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -25,6 +26,8 @@ def font(name: str, size: int):
 
 def clean(text: str, limit: int = 28) -> str:
     """Shriftda yo'q belgilarni (emoji va h.k.) olib tashlaydi."""
+    # 𝐒𝐡𝐨𝐱 kabi bezakli harflarni oddiy harflarga aylantiradi
+    text = unicodedata.normalize("NFKC", text or "")
     ok = "".join(ch for ch in text if ord(ch) < 0x2000 or ch in "ʻʼ‘’")
     ok = " ".join(ok.split()) or "Qor odam"
     return ok if len(ok) <= limit else ok[: limit - 1] + "…"
@@ -226,6 +229,63 @@ def render_card(title: str, kg: int, today_count: int = 0, melted: bool = False,
         _pill(d, 860, 420, "Erimoqda!", font("Inter-Bold.otf", 34), C("#e23b4a"), (255, 255, 255, 255), h=66)
 
     out = img.resize((SIZE, SIZE), Image.LANCZOS)
+    buf = io.BytesIO()
+    out.save(buf, "PNG", optimize=True)
+    return buf.getvalue()
+
+
+# ---------- story uchun 9:16 post (1080x1920) ----------
+STORY_W, STORY_H = 1080, 1920
+
+
+def render_story(bot_username: str) -> bytes:
+    """Telegram story uchun reklama rasmi: botga odam chaqiradi."""
+    W, H = STORY_W * SS, STORY_H * SS
+    img = Image.new("RGB", (W, H))
+    grad = Image.linear_gradient("L").resize((W, H))
+    base = Image.composite(Image.new("RGBA", (W, H), C("#3a78c9")), Image.new("RGBA", (W, H), C("#061230")), grad)
+    img.paste(base.convert("RGB"))
+    d = ImageDraw.Draw(img, "RGBA")
+    rng = random.Random(7)
+    for _ in range(140):  # qor parchalari
+        x, y, r = rng.random() * W, rng.random() * H * 0.8, rng.uniform(2, 7) * SS
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, rng.randint(90, 220)))
+    # oy
+    d.ellipse([v(860), v(150), v(980), v(270)], fill=C("#f6ecc4"))
+    d.ellipse([v(892), v(130), v(1002), v(240)], fill=C("#0a1a3f"))
+    # qor yer
+    d.ellipse([v(-300), v(1380), v(1380), v(2100)], fill=C("#dce9f8"))
+    d.ellipse([v(-200), v(1450), v(1300), v(2200)], fill=C("#f4f9ff"))
+    # qor odam (eng chiroyli bosqich) va qal'a
+    _castle(img, 800, 1490, 1.1)
+    _snowman(img, 420, 1550, 1.28, 3)
+    d = ImageDraw.Draw(img, "RGBA")
+
+    f_big = font("InterDisplay-ExtraBold.otf", 96)
+    f_mid = font("Inter-Bold.otf", 46)
+    f_txt = font("Inter-Bold.otf", 40)
+    # sarlavha
+    _text(d, (540, 300), "Qor odam", f_big, (255, 255, 255, 255))
+    _text(d, (540, 410), "yasaymiz!", f_big, C("#ffd34a"))
+    _text(d, (540, 510), "Telegram'dagi qishki o'yin", f_mid, C("#cfe0ff"))
+
+    # bonuslar
+    def badge(y, big, small, bg):
+        d.rounded_rectangle([v(110), v(y - 62), v(970), v(y + 62)], radius=v(40), fill=bg)
+        _text(d, (150, y), big, font("InterDisplay-ExtraBold.otf", 60), (255, 255, 255, 255), anchor="lm")
+        _text(d, (420, y), small, f_txt, (255, 255, 255, 255), anchor="lm")
+
+    badge(660, "+50 kg", "birinchi kirganga!", C("#e23b4a", 235))
+    badge(800, "+20 kg", "storydan kirganlarga", C("#1f5fbf", 235))
+    _text(d, (540, 920), "Do'stlar bilan birga qor odamni kattalashtir", f_txt, C("#e8f0ff"))
+
+    # pastki chaqiriq: havola
+    handle = "@" + clean(bot_username or "QorOdam_ai", 32)
+    d.rounded_rectangle([v(90), v(1620), v(990), v(1830)], radius=v(46), fill=C("#0e1f45", 235))
+    _text(d, (540, 1680), "Havolani bos va o'yna", f_txt, C("#9fb3d9"))
+    _text(d, (540, 1765), handle, font("InterDisplay-ExtraBold.otf", 74), C("#ffd34a"))
+
+    out = img.resize((STORY_W, STORY_H), Image.LANCZOS)
     buf = io.BytesIO()
     out.save(buf, "PNG", optimize=True)
     return buf.getvalue()

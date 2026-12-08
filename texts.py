@@ -162,3 +162,199 @@ def reminder(items: list) -> str:
 
 NOTIFY_OFF = "🔕 Eslatmalar o'chirildi. Qayta yoqish uchun /eslatma yozing."
 NOTIFY_ON = "🔔 Eslatmalar yoqildi. Qor qo'shish vaqti kelganda xabar beraman!"
+
+
+# ---------- admin statistikasi ----------
+def _pct(a: int, b: int) -> str:
+    return f"{round(a * 100 / b)}%" if b else "0%"
+
+
+def _bar(n: int, mx: int, width: int = 10) -> str:
+    if mx <= 0:
+        return "▫️"
+    k = round(n * width / mx)
+    return "▇" * k if k else "▏"
+
+
+def admin_stats(st: dict, now: str) -> str:
+    ev = st["events"]
+
+    def e(kind):
+        return ev.get(kind, (0, 0))
+
+    u = st["users"]
+    lines = [
+        "📊 <b>Statistika</b>",
+        f"🕒 {now}",
+        "",
+        "👤 <b>Foydalanuvchilar</b>",
+        f"• Jami: <b>{u}</b>",
+        f"• Botni ishlatayotganlar: <b>{st['alive']}</b> ({_pct(st['alive'], u)})",
+        f"• Botni bloklaganlar: <b>{st['blocked']}</b> ({_pct(st['blocked'], u)})",
+        "",
+        "🟢 <b>Faollik</b>",
+        f"• Bugun kirganlar: <b>{st['seen_today']}</b>",
+        f"• 7 kunda kirganlar: <b>{st['seen_7']}</b>",
+        f"• 30 kunda kirganlar: <b>{st['seen_30']}</b>",
+        f"• Bugun qor qo'shganlar: <b>{st['players_today']}</b>",
+        f"• 7 kunda qor qo'shganlar: <b>{st['players_7']}</b>",
+        f"• Eslatmani o'chirganlar: <b>{st['notify_off']}</b>",
+        "",
+        "📥 <b>Kirdi / chiqdi</b> (bugun · 7 kun)",
+        f"• Yangi foydalanuvchi: <b>+{st['new_today']}</b> · <b>+{st['new_7']}</b>  (30 kun: +{st['new_30']})",
+        f"• Botni bloklagan: <b>−{e('user_block')[0]}</b> · <b>−{e('user_block')[1]}</b>",
+        f"• Qaytib kelgan: <b>+{e('user_return')[0]}</b> · <b>+{e('user_return')[1]}</b>",
+        f"• Guruhga qo'shildi: <b>+{e('group_add')[0]}</b> · <b>+{e('group_add')[1]}</b>",
+        f"• Guruhdan chiqarildi: <b>−{e('group_remove')[0]}</b> · <b>−{e('group_remove')[1]}</b>",
+        "",
+        "👥 <b>Guruhlar</b>",
+        f"• Jami: <b>{st['groups']}</b>, faol: <b>{st['groups_active']}</b>, chiqarilgan: <b>{st['groups'] - st['groups_active']}</b>",
+        "",
+        "❄️ <b>Qor</b>",
+        f"• Bugun: <b>{st['adds_today']}</b> marta, <b>{st['kg_today']} kg</b>",
+        f"• Jami qo'shilgan: <b>{st['adds_total']}</b> marta, <b>{st['kg_added_all']} kg</b>",
+        f"• Hozir barcha qor odamlarda: <b>{st['kg_now']} kg</b>",
+    ]
+    if st["biggest"]:
+        b = st["biggest"]
+        lines.append(f"• Eng kattasi: {'👥' if b['is_group'] else '👤'} {esc(b['title'])} — <b>{b['kg']} kg</b>")
+    lines += ["", "🤝 <b>Takliflar</b>", f"• Taklif orqali kelganlar: <b>{st['referrals']}</b>"]
+    if st["top_referrer"]:
+        r = st["top_referrer"]
+        lines.append(f"• Eng ko'p taklif qilgan: {esc(r['first_name'] or 'Oʻyinchi')} — <b>{r['c']}</b> kishi")
+    lines += ["", "📲 <b>Story</b>",
+              f"• 7 kunda bonus olganlar: <b>{st['story_rewards_7']}</b> (havola orqali avtomatik: {st['story_link_7']})",
+              f"• Tekshiruv kutayotgan skrinshotlar: <b>{st['story_pending']}</b>",
+              f"• Storydan kelganlar: 7 kunda <b>{st['story_joins_7']}</b>, jami <b>{st['story_joins_all']}</b>"]
+    lines += ["", "🧠 <b>Viktorina</b>", f"• Tuzilgan: <b>{st['quizzes']}</b> · yechilgan: <b>{st['attempts']}</b>",
+              "", f"👮 Reytingdan yozish ruxsati berilganlar: <b>{st['staff']}</b>"]
+    lines += ["", "🏔 <b>Bosqichlar</b> (faol qor odamlar)"]
+    for (limit, name), n in zip(game.STAGES, st["stages"]):
+        lines.append(f"• {name}: <b>{n}</b>")
+    mx = max([d["new"] for d in st["days"]] + [d["players"] for d in st["days"]] + [0])
+    lines += ["", "📅 <b>Oxirgi 7 kun</b> (yangi / qor qo'shgan)"]
+    for d in st["days"]:
+        lines.append(f"<code>{d['day'][5:]}</code> {_bar(d['players'], mx)} +{d['new']} / {d['players']}")
+    return "\n".join(lines)
+
+
+# ---------- ruxsatlar (reytingdan o'yinchilarga yozish) ----------
+def _who(r) -> str:
+    name = esc(r["first_name"] or "Oʻyinchi")
+    tag = f" @{esc(r['username'])}" if r["username"] else ""
+    return f'<a href="tg://user?id={r["user_id"]}">{name}</a>{tag} · <code>{r["user_id"]}</code>'
+
+
+def staff_list(rows) -> str:
+    lines = ["👥 <b>Ruxsat berilganlar</b>",
+             "Ular Mini App reytingida o'yinchini bosib, uning lichkasiga o'ta oladi.", ""]
+    if rows:
+        lines += [f"{i}. {_who(r)}" for i, r in enumerate(rows, 1)]
+    else:
+        lines.append("Hozircha hech kim yo'q.")
+    lines += ["", "➕ Qo'shish: <code>/ruxsat @username</code> yoki <code>/ruxsat 123456789</code>",
+              "➖ Olib tashlash: pastdagi tugma yoki <code>/ruxsat_ol @username</code>",
+              "", "<i>Admin (.env dagi ADMIN_IDS) ga ruxsat doim bor.</i>"]
+    return "\n".join(lines)
+
+
+STAFF_NOT_FOUND = ("Bunday foydalanuvchi topilmadi 🤷\n"
+                   "U avval botga /start bosgan bo'lishi kerak. @username yoki Telegram ID ni yozing.")
+
+
+def staff_added(r) -> str:
+    return f"✅ {_who(r)} ga ruxsat berildi."
+
+
+def staff_removed(r) -> str:
+    return f"➖ {_who(r)} dan ruxsat olib tashlandi."
+
+
+STAFF_GRANTED_NOTICE = ("🔑 Sizga ruxsat berildi: endi Mini App reytingida o'yinchi ustiga bossangiz, "
+                        "uning lichkasiga o'tasiz.")
+
+
+def contact_card(r) -> str:
+    name = esc(r["first_name"] or "Oʻyinchi")
+    lines = [f"✉️ <b>{name}</b> bilan bog'lanish", "",
+             f'👉 <a href="tg://user?id={r["user_id"]}">Profilni ochish</a>']
+    if r["username"]:
+        lines.append(f"👉 @{esc(r['username'])}")
+    lines += [f"🆔 <code>{r['user_id']}</code>", "",
+              "<i>Username'i yo'q va profilini yashirgan odamning havolasi ochilmasligi mumkin.</i>"]
+    return "\n".join(lines)
+
+
+# ---------- story bonuslari ----------
+def _ddmm(d) -> str:
+    return d.strftime("%d.%m")
+
+
+def story_caption(link: str) -> str:
+    """Storyga yoziladigan matn (Premium bo'lmaganlarda 200 belgigacha)."""
+    return (f"⛄ Qor odam yasaymiz! Havola orqali kir: +{game.STORY_JOIN_BONUS} kg, "
+            f"birinchi kirganga +{game.STORY_FIRST_BONUS} kg 🎁\n{link}")
+
+
+def story_intro(link: str, next_day, joined: int, pending: bool) -> str:
+    lines = [f"📲 <b>Storyga qo'ying va +{game.STORY_BONUS} kg oling!</b>", "",
+             "1️⃣ Shu rasmni saqlab, Telegram storyingizga qo'ying.",
+             "2️⃣ Storyga o'z havolangizni qo'shing (matn yoki «havola» stikeri orqali):",
+             f"<code>{esc(link)}</code>", "",
+             "🎁 <b>Bonuslar:</b>",
+             f"• Havolangizdan birinchi odam kirishi bilan sizga <b>+{game.STORY_BONUS} kg</b> (avtomatik)",
+             f"• Storydan kirgan har bir yangi odamga <b>+{game.STORY_JOIN_BONUS} kg</b>, "
+             f"birinchisiga <b>+{game.STORY_FIRST_BONUS} kg</b>",
+             f"• Har bir kirgan odam uchun sizga odatdagi taklif bonusi (+{game.REFERRAL_BONUS} kg)",
+             "",
+             "Hech kim kirmadimi? Storyingiz skrinshotini yuboring, admin tekshirib bonusni beradi.",
+             f"<i>Story bonusi {game.STORY_PERIOD_DAYS} kunda bir marta beriladi.</i>"]
+    if joined:
+        lines.append(f"\n👥 Storyingizdan kirganlar: <b>{joined}</b> kishi")
+    if next_day:
+        lines.append(f"\n✅ Bu haftalik bonusni oldingiz. Keyingisi: <b>{_ddmm(next_day)}</b> dan.")
+    elif pending:
+        lines.append("\n⏳ Skrinshotingiz admin tekshiruvida.")
+    return "\n".join(lines)
+
+
+STORY_SEND_PROOF = ("📸 Storyingiz <b>skrinshotini</b> shu chatga rasm qilib yuboring.\n"
+                    "Skrinshotda story va undagi havola ko'rinib tursin. 1 soat ichida kutaman.")
+STORY_PROOF_RECEIVED = "✅ Skrinshot qabul qilindi! Admin tekshirgach, bonus haqida xabar beraman."
+STORY_ALREADY_PENDING = "⏳ Oldingi skrinshotingiz hali tekshirilmoqda. Biroz kuting."
+
+
+def story_wait(next_day) -> str:
+    return (f"✅ Bu haftalik story bonusini oldingiz.\n"
+            f"Keyingisini <b>{_ddmm(next_day)}</b> dan olishingiz mumkin. Storyni qo'yishda davom eting — "
+            f"storydan kirganlar baribir bonus oladi!")
+
+
+def story_review_caption(r, sub_id: int) -> str:
+    name = esc(r["first_name"] or "Oʻyinchi") if r else "Oʻyinchi"
+    tag = f" @{esc(r['username'])}" if r and r["username"] else ""
+    uid = r["user_id"] if r else "?"
+    return (f"📲 <b>Story tekshiruvi #{sub_id}</b>\n"
+            f'👤 <a href="tg://user?id={uid}">{name}</a>{tag} · <code>{uid}</code>\n\n'
+            f"Storyda bot havolasi ko'rinyaptimi? ✅ bosilsa, unga +{game.STORY_BONUS} kg beriladi.")
+
+
+def story_approved(kg: int) -> str:
+    return (f"🎉 Storyingiz tasdiqlandi! Sizga <b>+{game.STORY_BONUS} kg</b> qor.\n"
+            f"Qor odamingiz: <b>{kg} kg</b>. Rahmat! ⛄")
+
+
+STORY_REJECTED = ("😕 Skrinshot tasdiqlanmadi: storyda bot havolasi ko'rinmadi.\n"
+                  "Havolani qo'shib, yangi skrinshot yuboring — «📲 Storyga qo'yish» tugmasi orqali.")
+
+
+def story_join_welcome(bonus: int, first: bool, owner: str) -> str:
+    if first:
+        return (f"🥇 Siz <b>{esc(owner)}</b> storysidan kirgan <b>birinchi</b> odamsiz! "
+                f"Sizga <b>+{bonus} kg</b> sovg'a qor 🎁")
+    return f"🎁 <b>{esc(owner)}</b> storysidan kirganingiz uchun sizga <b>+{bonus} kg</b> sovg'a qor!"
+
+
+def story_owner_reward(kg: int) -> str:
+    return (f"📲 Storyingiz ishladi — havolangizdan odam kirdi! Sizga story bonusi "
+            f"<b>+{game.STORY_BONUS} kg</b>. Hozir: <b>{kg} kg</b>")
