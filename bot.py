@@ -371,12 +371,14 @@ def is_admin(user_id: int) -> bool:
 # /post -> barcha postlar ro'yxati (tanlab yuboriladi); /post <nomi> -> to'g'ridan-to'g'ri o'sha post.
 # Har bir post: announcements/<fayl>.html + .png. Yangi post qo'shish: shu ro'yxatning boshiga yozing.
 POSTS = {
+    "instagram": "instagram",
     "10tonna": "10tonna",
     "story": "story_post",
     "rahmat200": "rahmat200",
     "yangiliklar": "yangiliklar",
 }
 POST_TITLES = {
+    "instagram": "📸 Instagram'ga obuna · +50 kg",
     "10tonna": "❄️ 10 tonna qor",
     "story": "📲 Storyga qoʻyish yoʻriqnomasi",
     "rahmat200": "🎉 Bir kunda 200+ oʻyinchi",
@@ -395,9 +397,50 @@ def post_parts(name: str = DEFAULT_POST):
         btn = InlineKeyboardButton(text="📲 Storyga qoʻyish", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?open=story")) \
             if WEBAPP_URL else InlineKeyboardButton(text="📲 Storyga qoʻyish", callback_data="story")
         return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[btn]])
+    if name == "instagram":
+        return photo, caption, ig_keyboard()
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Oʻynash", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
         if WEBAPP_URL else None
     return photo, caption, kb
+
+
+# ---------- Instagram'ga obuna bonusi ----------
+def ig_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📸 Instagram'ga obuna boʻlish", url=game.IG_URL)],
+        [InlineKeyboardButton(text=f"🎁 Obuna boʻldim · +{game.IG_BONUS} kg olish", callback_data="ig")]])
+
+
+@router.message(Command("instagram"))
+async def cmd_instagram(message: Message):
+    if is_group(message.chat):
+        return
+    await message.answer(f"📸 Instagram sahifamizga obuna boʻling va <b>+{game.IG_BONUS} kg</b> bonus oling!\n\n"
+                         "1️⃣ Pastdagi tugma orqali sahifani oching va obuna boʻling\n"
+                         "2️⃣ Qaytib «Obuna boʻldim» tugmasini bosing", reply_markup=ig_keyboard())
+
+
+@router.callback_query(F.data == "ig")
+async def cb_ig(cb: CallbackQuery):
+    user = cb.from_user
+    await db.upsert_user(user.id, user.first_name, user.username, game.today())
+    await db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, game.today())
+    res = await db.ig_claim(user.id, game.today())
+    if res == "already":
+        await cb.answer("Bu bonusni allaqachon olgansiz 🙂", show_alert=True)
+        return
+    if res == "nosnow":
+        await cb.answer("Avval botda /start bosing.", show_alert=True)
+        return
+    await cb.answer(f"🎉 +{game.IG_BONUS} kg qoʻshildi!", show_alert=True)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Qor odamimni koʻrish", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
+        if WEBAPP_URL else None
+    try:
+        await cb.bot.send_message(user.id, f"🎉 Instagram'ga obuna boʻlganingiz uchun rahmat!\n"
+                                           f"Qor odamingizga <b>+{game.IG_BONUS} kg</b> qoʻshildi. Endi u <b>{res} kg</b> ⛄",
+                                  reply_markup=kb)
+    except (TelegramForbiddenError, TelegramBadRequest):
+        pass
 
 
 @router.message(Command("id"))

@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS story_subs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, file_id TEXT, status TEXT, ts REAL, reviewer INTEGER);
 CREATE TABLE IF NOT EXISTS story_joins (joiner_id INTEGER PRIMARY KEY, owner_id INTEGER, day TEXT, bonus INTEGER);
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
+CREATE TABLE IF NOT EXISTS ig_bonus (user_id INTEGER PRIMARY KEY, day TEXT);
 """
 
 PG_SCHEMA = """
@@ -87,6 +88,8 @@ CREATE TABLE IF NOT EXISTS story_subs (
     id BIGSERIAL PRIMARY KEY, user_id BIGINT, file_id TEXT, status TEXT, ts DOUBLE PRECISION, reviewer BIGINT);
 CREATE TABLE IF NOT EXISTS story_joins (joiner_id BIGINT PRIMARY KEY, owner_id BIGINT, day TEXT, bonus INTEGER);
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
+-- Instagram'ga obuna bonusi (bir marta)
+CREATE TABLE IF NOT EXISTS ig_bonus (user_id BIGINT PRIMARY KEY, day TEXT);
 """
 
 # eski kunlik jadvaldan (contributions) yangi jadvalga (adds) bir martalik ko'chirish
@@ -656,6 +659,21 @@ class DB:
         await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?",
                     game.STORY_BONUS, game.STORY_BONUS, user_id)
         return (await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id))["kg"]
+
+    async def ig_claim(self, user_id: int, day: date):
+        """Instagram obuna bonusi — har kimga bir marta. Natija: yangi kg, 'already' yoki 'nosnow'."""
+        async with self.w() as s:
+            if await s.one("SELECT 1 FROM ig_bonus WHERE user_id=?", user_id):
+                return "already"
+            if await s.one("SELECT 1 FROM snowmen WHERE chat_id=?", user_id) is None:
+                return "nosnow"
+            await s.run("INSERT INTO ig_bonus(user_id, day) VALUES(?,?)", user_id, day.isoformat())
+            await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?",
+                        game.IG_BONUS, game.IG_BONUS, user_id)
+            return (await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id))["kg"]
+
+    async def ig_count(self) -> int:
+        return (await self._one("SELECT COUNT(*) AS c FROM ig_bonus"))["c"]
 
     async def story_join(self, owner_id: int, joiner_id: int, day: date):
         """Storydagi havola orqali yangi odam keldi.
