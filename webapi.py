@@ -369,6 +369,21 @@ class Api:
             return web.json_response({"ok": False, "reason": "cant_send", "username": target["username"]})
         return web.json_response({"ok": True, "username": target["username"]})
 
+    async def h_donate(self, request):
+        """Mini App ichida Stars to'lov oynasi uchun invoice havolasi."""
+        ctx = await self.context(request)
+        try:
+            stars = int(ctx["body"].get("stars"))
+        except (TypeError, ValueError):
+            stars = 0
+        if stars not in game.DONATE_AMOUNTS:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "bad_amount"}), content_type="application/json")
+        from aiogram.types import LabeledPrice
+        link = await self.bot.create_invoice_link(
+            title=texts.DONATE_TITLE, description=texts.donate_desc(stars), payload=f"donate:{stars}",
+            currency="XTR", provider_token="", prices=[LabeledPrice(label=f"{stars} ⭐ donat", amount=stars)])
+        return web.json_response({"ok": True, "link": link})
+
     async def h_index(self, request):
         return web.FileResponse(os.path.join(WEB_DIR, "index.html"),
                                 headers={"Cache-Control": "no-cache"})
@@ -386,6 +401,7 @@ def make_app(api: Api) -> web.Application:
     app.router.add_post("/api/add", api.h_add)
     app.router.add_post("/api/top", api.h_top)
     app.router.add_post("/api/contact", api.h_contact)
+    app.router.add_post("/api/donate", api.h_donate)
     app.router.add_post("/api/quiz/create", api.h_quiz_create)
     app.router.add_post("/api/quiz/mine", api.h_quiz_mine)
     app.router.add_post("/api/quiz/get", api.h_quiz_get)

@@ -90,6 +90,18 @@ class FakeTelegram(BaseSession):
         if isinstance(method, EditMessageCaption):
             self.calls.append(("edit_text", method.chat_id, method.caption))
             return self._msg(method.chat_id, photo=True, caption=method.caption)
+        if name == "SendInvoice":
+            self.calls.append(("invoice", method.chat_id, method.payload, method.currency, method.prices[0].amount))
+            return self._msg(method.chat_id, text=method.title)
+        if name == "AnswerPreCheckoutQuery":
+            self.calls.append(("precheckout", method.ok, method.error_message))
+            return True
+        if name == "CreateInvoiceLink":
+            self.calls.append(("invoice_link", method.payload, method.prices[0].amount))
+            return f"https://t.me/$inv_{method.prices[0].amount}"
+        if name == "RefundStarPayment":
+            self.calls.append(("refund", method.user_id, method.telegram_payment_charge_id))
+            return True
         raise AssertionError(f"Kutilmagan so'rov: {name}")
 
     async def close(self):
@@ -326,8 +338,11 @@ async def main():
     c = await do(msg_update(pchat(vali), vali, "/post"))
     check(not c, "Oddiy foydalanuvchi /post buyrug'ini ishlata olmaydi")
     c = await do(msg_update(pchat(ali), ali, "/post"))
+    check(any(x[0] == "text" and all(f"bc_v:{k}" in x[3] for k in app.POSTS) for x in c),
+          "/post barcha postlar ro'yxatini ko'rsatadi")
+    c = await do(cb_update(pchat(ali), ali, "bc_v:story", photo=False))
     total_users = len(await app.db.all_user_ids())
-    check(any(x[0] == "photo" and x[2] == app.post_parts()[1] for x in c), "Adminga post namunasi (rasm + matn) keldi")
+    check(any(x[0] == "photo" and x[2] == app.post_parts("story")[1] for x in c), "Tanlangan post namunasi (rasm + matn) keldi")
     check(any(x[0] == "text" and f"{total_users} ta" in x[2] and "bc_go:story" in x[3] for x in c),
           f"Tasdiqlash so'raldi: {total_users} ta foydalanuvchi, «Hammaga yuborish» tugmasi")
     session.blocked = {malika.id}

@@ -226,6 +226,10 @@ def admin_stats(st: dict, now: str) -> str:
               f"• 7 kunda bonus olganlar: <b>{st['story_rewards_7']}</b> (havola orqali avtomatik: {st['story_link_7']})",
               f"• Tekshiruv kutayotgan skrinshotlar: <b>{st['story_pending']}</b>",
               f"• Storydan kelganlar: 7 kunda <b>{st['story_joins_7']}</b>, jami <b>{st['story_joins_all']}</b>"]
+    lines += ["", "⭐ <b>Donatlar</b>",
+              f"• Jami: <b>{st['don_stars']} ⭐</b> ({st['don_count']} ta, {st['don_users']} kishi)",
+              f"• 7 kunda: <b>{st['don_stars_7']} ⭐</b>",
+              f"📸 Instagram bonusini olganlar: <b>{st['ig_bonus']}</b>"]
     lines += ["", "🧠 <b>Viktorina</b>", f"• Tuzilgan: <b>{st['quizzes']}</b> · yechilgan: <b>{st['attempts']}</b>",
               "", f"👮 Reytingdan yozish ruxsati berilganlar: <b>{st['staff']}</b>"]
     lines += ["", "🏔 <b>Bosqichlar</b> (faol qor odamlar)"]
@@ -358,3 +362,31 @@ def story_join_welcome(bonus: int, first: bool, owner: str) -> str:
 def story_owner_reward(kg: int) -> str:
     return (f"📲 Storyingiz ishladi — havolangizdan odam kirdi! Sizga story bonusi "
             f"<b>+{game.STORY_BONUS} kg</b>. Hozir: <b>{kg} kg</b>")
+
+
+# ---------- Telegram Stars donat ----------
+DONATE = ("⭐ <b>Qor odamni qoʻllab-quvvatlang!</b>\n\n"
+          "Oʻyin bepul va shunday qoladi. Donatlaringiz serverlar va yangi oʻyinlar uchun sarflanadi.\n\n"
+          "🎁 Rahmat sovgʻasi: har <b>1 ⭐ = +1 kg</b> qor odamingizga.\n\n"
+          "Summani tanlang yoki oʻzingiz yozing: <code>/donat 77</code>")
+DONATE_TITLE = "Qor odamga donat"
+PAYSUPPORT = ("💬 <b>Toʻlovlar boʻyicha yordam</b>\n\n"
+              "Donat Telegram Stars orqali qabul qilinadi. Muammo boʻlsa yoki pulni qaytarish kerak boʻlsa, "
+              "shu yerga yozing — admin javob beradi. Toʻlov chekidagi ID ni ham qoʻshib yuboring.")
+
+
+def donate_desc(stars: int) -> str:
+    return f"{stars} ⭐ donat — rahmat! Sovgʻa: qor odamingizga +{stars} kg ❄️"
+
+
+def donate_thanks(name: str, stars: int, kg) -> str:
+    tail = f" Endi u <b>{kg} kg</b> ⛄" if kg else ""
+    return (f"💛 <b>Katta rahmat, {esc(name)}!</b>\n\n"
+            f"Siz <b>{stars} ⭐</b> donat qildingiz. Rahmat sovgʻasi: qor odamingizga <b>+{stars} kg</b> qoʻshildi.{tail}")
+
+
+def donate_admin(user, stars: int, charge_id: str) -> str:
+    tag = f" @{esc(user.username)}" if user.username else ""
+    return (f"⭐ <b>Yangi donat: {stars} ⭐</b>\n"
+            f'<a href="tg://user?id={user.id}">{esc(user.first_name or "Oʻyinchi")}</a>{tag} · <code>{user.id}</code>\n'
+            f"Chek: <code>{charge_id}</code>\nQaytarish: <code>/refund {user.id} {charge_id}</code>")

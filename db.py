@@ -44,6 +44,8 @@ CREATE TABLE IF NOT EXISTS story_subs (
 CREATE TABLE IF NOT EXISTS story_joins (joiner_id INTEGER PRIMARY KEY, owner_id INTEGER, day TEXT, bonus INTEGER);
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 CREATE TABLE IF NOT EXISTS ig_bonus (user_id INTEGER PRIMARY KEY, day TEXT);
+CREATE TABLE IF NOT EXISTS donations (
+    charge_id TEXT PRIMARY KEY, user_id INTEGER, stars INTEGER, kg INTEGER, day TEXT, ts REAL, refunded INTEGER NOT NULL DEFAULT 0);
 """
 
 PG_SCHEMA = """
@@ -90,6 +92,10 @@ CREATE TABLE IF NOT EXISTS story_joins (joiner_id BIGINT PRIMARY KEY, owner_id B
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 -- Instagram'ga obuna bonusi (bir marta)
 CREATE TABLE IF NOT EXISTS ig_bonus (user_id BIGINT PRIMARY KEY, day TEXT);
+-- Telegram Stars donatlari
+CREATE TABLE IF NOT EXISTS donations (
+    charge_id TEXT PRIMARY KEY, user_id BIGINT, stars INTEGER, kg INTEGER, day TEXT, ts DOUBLE PRECISION,
+    refunded INTEGER NOT NULL DEFAULT 0);
 """
 
 # eski kunlik jadvaldan (contributions) yangi jadvalga (adds) bir martalik ko'chirish
@@ -287,6 +293,11 @@ class DB:
             "story_pending": await val("SELECT COUNT(*) AS c FROM story_subs WHERE status='pending'"),
             "story_joins_7": await val("SELECT COUNT(*) AS c FROM story_joins WHERE day>=?", d7),
             "story_joins_all": await val("SELECT COUNT(*) AS c FROM story_joins"),
+            "ig_bonus": await val("SELECT COUNT(*) AS c FROM ig_bonus"),
+            "don_count": await val("SELECT COUNT(*) AS c FROM donations WHERE refunded=0"),
+            "don_users": await val("SELECT COUNT(DISTINCT user_id) AS c FROM donations WHERE refunded=0"),
+            "don_stars": await val("SELECT COALESCE(SUM(stars),0) AS c FROM donations WHERE refunded=0"),
+            "don_stars_7": await val("SELECT COALESCE(SUM(stars),0) AS c FROM donations WHERE refunded=0 AND day>=?", d7),
         }
         r["alive"] = r["users"] - r["blocked"]
         ev = {}
@@ -671,6 +682,30 @@ class DB:
             await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?",
                         game.IG_BONUS, game.IG_BONUS, user_id)
             return (await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id))["kg"]
+
+    async def add_donation(self, charge_id: str, user_id: int, stars: int, day: date, ts: float):
+        """Donatni yozadi va rahmat sovg'asi (1 ⭐ = 1 kg) beradi. Natija: yangi kg yoki None (takror)."""
+        async with self.w() as s:
+            if await s.one("SELECT 1 FROM donations WHERE charge_id=?", charge_id):
+                return None
+            await s.run("INSERT INTO donations(charge_id, user_id, stars, kg, day, ts) VALUES(?,?,?,?,?,?)",
+                        charge_id, user_id, stars, stars, day.isoformat(), ts)
+            await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?", stars, stars, user_id)
+            row = await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id)
+            return row["kg"] if row else 0
+
+    async def get_donation(self, charge_id: str):
+        return await self._one("SELECT * FROM donations WHERE charge_id=?", charge_id)
+
+    async def mark_refunded(self, charge_id: str):
+        async with self.w() as s:
+            row = await s.one("SELECT user_id, kg, refunded FROM donations WHERE charge_id=?", charge_id)
+            if row is None or row["refunded"]:
+                return False
+            await s.run("UPDATE donations SET refunded=1 WHERE charge_id=?", charge_id)
+            await s.run("UPDATE snowmen SET kg=CASE WHEN kg>? THEN kg-? ELSE 0 END WHERE chat_id=?",
+                        row["kg"], row["kg"], row["user_id"])
+            return True
 
     async def ig_count(self) -> int:
         return (await self._one("SELECT COUNT(*) AS c FROM ig_bonus"))["c"]

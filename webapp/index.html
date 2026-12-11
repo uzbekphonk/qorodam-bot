@@ -138,6 +138,11 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .storybox{margin:16px 0 4px;padding:14px;border-radius:18px;background:linear-gradient(135deg,#fff1e6,#ffe3ec);border:2px solid #ffd0c2}
 .storybox h3{margin:0 0 6px;font-size:17px}
 .storybox .note{margin:0}
+.donGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 8px}
+.donGrid button{border:0;border-radius:16px;padding:16px 4px;font:900 19px/1 inherit;font-family:inherit;color:#3a2500;
+  background:linear-gradient(#ffe17a,#ffc23d);box-shadow:0 4px 0 #e0a21f;cursor:pointer}
+.donGrid button:active{transform:translateY(3px);box-shadow:0 1px 0 #e0a21f}
+.donNote{text-align:center;font-weight:700;font-size:14px;color:#8a7350;min-height:20px}
 .rule{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #efe2c6;font-weight:700;font-size:14.5px;line-height:1.4}
 .rule span{font-size:22px;flex:none;width:28px;text-align:center}
 .ladder{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin-top:12px;font-weight:800;font-size:14px}
@@ -223,7 +228,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
   <div class="top">
     <div class="toprow">
       <div class="chip" id="streak">🔥 0 kun</div>
-      <div style="display:flex;gap:8px"><button class="chip" data-open="rules">❓</button><button class="chip" id="sound">🔊</button></div>
+      <div style="display:flex;gap:8px"><button class="chip" data-open="donate">⭐</button><button class="chip" data-open="rules">❓</button><button class="chip" id="sound">🔊</button></div>
     </div>
     <div class="ribbon" id="title">Qor odam</div>
     <div class="kgline"><span class="kg" id="kg">0</span><span class="kgunit">kg</span></div>
@@ -289,6 +294,16 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     <div class="rule"><span>🤝</span><div>Doʻst taklif qilsangiz: <b>+20 kg</b> va <b>1 ta qoʻshimcha qor qoʻshish</b> imkoniyati.</div></div>
     <div class="rule"><span>🧠</span><div>Oʻzingiz haqingizda <b>5, 10 yoki 15 savollik</b> viktorina tuzing. Doʻstingiz <b>80%</b> ini topsa (4/5, 8/10, 12/15), unga 1 ta qoʻshimcha imkoniyat beriladi.</div></div>
     <div class="ladder" id="ladder"></div>
+  </div>
+</div>
+
+<div class="drawer" id="d-donate">
+  <h2>⭐ Qoʻllab-quvvatlash <button class="x" data-close>✕</button></h2>
+  <div class="scroll">
+    <div class="rule"><span>💛</span><div>Oʻyin bepul. Telegram Stars bilan donat qilsangiz, serverlar va yangi oʻyinlarga yordam berasiz.</div></div>
+    <div class="rule"><span>🎁</span><div>Rahmat sovgʻasi: har <b>1 ⭐ = +1 kg</b> qor odamingizga.</div></div>
+    <div class="donGrid" id="donGrid"></div>
+    <div class="donNote" id="donNote"></div>
   </div>
 </div>
 
@@ -465,6 +480,24 @@ function renderButton() {
   else { btn.classList.add("done"); btn.innerHTML = `<span class="em">⏳</span><span>Keyingi qor · ${fmt(Math.max(wait, 0))}</span>`; }
 }
 setInterval(() => { if (S && S.me.dailyDone) { wait--; if (wait <= 0) load(); else renderButton(); } }, 1000);
+
+/* ---------- Stars donat ---------- */
+[10, 25, 50, 100, 250, 500].forEach(n => {
+  const b = document.createElement("button"); b.textContent = n + " ⭐";
+  b.onclick = async () => {
+    haptic("impactOccurred", "medium"); $("donNote").textContent = "To'lov oynasi ochilmoqda…";
+    try {
+      const r = await api("donate", { stars: n });
+      if (!tg || !tg.openInvoice) { location.href = r.link; return; }
+      tg.openInvoice(r.link, st => {
+        if (st === "paid") { $("donNote").textContent = "💛 Rahmat! +" + n + " kg qoʻshildi."; haptic("notificationOccurred", "success");
+          chime([784, 988, 1175]); setTimeout(load, 1500); }
+        else $("donNote").textContent = st === "cancelled" ? "" : "To'lov amalga oshmadi.";
+      });
+    } catch (e) { $("donNote").textContent = "Xatolik. Birozdan keyin qayta urinib koʻring."; }
+  };
+  $("donGrid").appendChild(b);
+});
 
 /* ---------- API ---------- */
 async function api(path, extra) {

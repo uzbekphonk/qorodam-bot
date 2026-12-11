@@ -3,6 +3,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import time
 from urllib.parse import quote
 
 from aiogram import Bot, Dispatcher, F, Router
@@ -12,7 +13,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 from aiogram.filters import Command, CommandObject, CommandStart, ChatMemberUpdatedFilter, JOIN_TRANSITION, LEAVE_TRANSITION
 from aiogram.types import (BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats, BotCommandScopeChat,
                            BufferedInputFile, CallbackQuery, ChatMemberUpdated, InlineKeyboardButton,
-                           InlineKeyboardMarkup, InputMediaPhoto, Message, Chat, User, MenuButtonWebApp, WebAppInfo)
+                           InlineKeyboardMarkup, InputMediaPhoto, LabeledPrice, Message, PreCheckoutQuery, Chat, User, MenuButtonWebApp, WebAppInfo)
 from aiohttp import web
 
 import webapi
@@ -72,6 +73,7 @@ def keyboard(group: bool, chat_id: int = 0) -> InlineKeyboardMarkup:
         if not group:
             rows.append([STORY_BTN])
             rows.append([InlineKeyboardButton(text="➕ Guruhga qoʻshish", url=f"https://t.me/{BOT_USERNAME}?startgroup=play")])
+            rows.append([DONATE_BTN])
         if admin:
             rows.append([STATS_BTN])
         return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -86,11 +88,13 @@ def keyboard(group: bool, chat_id: int = 0) -> InlineKeyboardMarkup:
         rows.append([InlineKeyboardButton(text="🤝 Do'st taklif qilish", callback_data="invite")])
         rows.append([STORY_BTN])
         rows.append([InlineKeyboardButton(text="➕ Guruhga qo'shish", url=f"https://t.me/{BOT_USERNAME}?startgroup=play")])
+        rows.append([DONATE_BTN])
         if admin:
             rows.append([STATS_BTN])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+DONATE_BTN = InlineKeyboardButton(text="⭐ Donat qilish", callback_data="donate")
 BACK = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⬅️ Orqaga", callback_data="back")]])
 
 
@@ -441,6 +445,112 @@ async def cb_ig(cb: CallbackQuery):
                                   reply_markup=kb)
     except (TelegramForbiddenError, TelegramBadRequest):
         pass
+
+
+# ---------- Telegram Stars donat ----------
+def donate_keyboard():
+    a = game.DONATE_AMOUNTS
+    rows = [[InlineKeyboardButton(text=f"{x} ⭐", callback_data=f"don:{x}") for x in a[i:i + 3]] for i in range(0, len(a), 3)]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+async def send_donate_invoice(bot: Bot, chat_id: int, stars: int):
+    await bot.send_invoice(chat_id, title=texts.DONATE_TITLE, description=texts.donate_desc(stars),
+                           payload=f"donate:{stars}", currency="XTR", provider_token="",
+                           prices=[LabeledPrice(label=f"{stars} ⭐ donat", amount=stars)])
+
+
+@router.message(Command("donat", "donate"))
+async def cmd_donate(message: Message, command: CommandObject):
+    if is_group(message.chat):
+        await message.reply("⭐ Donat qilish uchun botga shaxsiyda yozing: /donat")
+        return
+    arg = (command.args or "").strip()
+    if arg:
+        if not arg.isdigit() or not game.DONATE_MIN <= int(arg) <= game.DONATE_MAX:
+            await message.answer(f"Summani {game.DONATE_MIN} dan {game.DONATE_MAX} gacha ⭐ qilib yozing. Masalan: <code>/donat 77</code>")
+            return
+        await send_donate_invoice(message.bot, message.chat.id, int(arg))
+        return
+    await message.answer(texts.DONATE, reply_markup=donate_keyboard())
+
+
+@router.callback_query(F.data == "donate")
+async def cb_donate_menu(cb: CallbackQuery):
+    await cb.answer()
+    await cb.bot.send_message(cb.from_user.id, texts.DONATE, reply_markup=donate_keyboard())
+
+
+@router.callback_query(F.data.startswith("don:"))
+async def cb_donate(cb: CallbackQuery):
+    try:
+        stars = int(cb.data.split(":", 1)[1])
+    except ValueError:
+        await cb.answer()
+        return
+    if stars not in game.DONATE_AMOUNTS:
+        await cb.answer()
+        return
+    await cb.answer()
+    await send_donate_invoice(cb.bot, cb.from_user.id, stars)
+
+
+@router.pre_checkout_query()
+async def on_pre_checkout(q: PreCheckoutQuery):
+    ok = q.currency == "XTR" and (q.invoice_payload or "").startswith("donate:")
+    await q.answer(ok=ok, error_message=None if ok else "Bu toʻlov eskirgan. /donat ni qayta bosing.")
+
+
+@router.message(F.successful_payment)
+async def on_paid(message: Message):
+    p = message.successful_payment
+    user = message.from_user
+    stars = p.total_amount
+    await db.upsert_user(user.id, user.first_name, user.username, game.today())
+    await db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, game.today())
+    kg = await db.add_donation(p.telegram_payment_charge_id, user.id, stars, game.today(), time.time())
+    if kg is None:
+        return  # bu to'lov allaqachon hisoblangan
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Qor odamimni koʻrish", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
+        if WEBAPP_URL else None
+    await message.answer(texts.donate_thanks(user.first_name or "doʻstim", stars, kg), reply_markup=kb)
+    for aid in admin_ids():
+        try:
+            await message.bot.send_message(aid, texts.donate_admin(user, stars, p.telegram_payment_charge_id))
+        except (TelegramForbiddenError, TelegramBadRequest):
+            pass
+
+
+@router.message(Command("paysupport"))
+async def cmd_paysupport(message: Message):
+    if is_group(message.chat):
+        return
+    await message.answer(texts.PAYSUPPORT)
+
+
+@router.message(Command("refund"))
+async def cmd_refund(message: Message, command: CommandObject):
+    if is_group(message.chat) or not is_admin(message.from_user.id):
+        return
+    parts = (command.args or "").split()
+    if len(parts) != 2 or not parts[0].isdigit():
+        await message.answer("Ishlatish: <code>/refund USER_ID CHEK_ID</code> (donat xabarida tayyor turadi)")
+        return
+    uid, charge = int(parts[0]), parts[1]
+    don = await db.get_donation(charge)
+    if don is None or don["user_id"] != uid:
+        await message.answer("Bunday donat topilmadi.")
+        return
+    if don["refunded"]:
+        await message.answer("Bu donat allaqachon qaytarilgan.")
+        return
+    try:
+        await message.bot.refund_star_payment(user_id=uid, telegram_payment_charge_id=charge)
+    except TelegramBadRequest as e:
+        await message.answer(f"Qaytarib boʻlmadi: <code>{e.message}</code>")
+        return
+    await db.mark_refunded(charge)
+    await message.answer(f"✅ {don['stars']} ⭐ qaytarildi, sovgʻa qilingan {don['kg']} kg olib tashlandi.")
 
 
 @router.message(Command("id"))
@@ -873,7 +983,9 @@ async def setup_commands(bot: Bot):
                BotCommand(command="reyting", description="Reyting"),
                BotCommand(command="yordam", description="Qoidalar"),
                BotCommand(command="eslatma", description="Eslatmalarni yoqish"),
-               BotCommand(command="story", description="Storyga qo'yib +30 kg olish")]
+               BotCommand(command="story", description="Storyga qo'yib +30 kg olish"),
+               BotCommand(command="donat", description="⭐ Stars bilan qo'llab-quvvatlash"),
+               BotCommand(command="paysupport", description="To'lovlar bo'yicha yordam")]
     group = [BotCommand(command="qorodam", description="Guruh qor odamini ko'rsatish"),
              BotCommand(command="qor", description="Qor qo'shish"),
              BotCommand(command="reyting", description="Eng faol qorchilar"),
