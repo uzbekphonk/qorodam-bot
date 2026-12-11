@@ -479,6 +479,7 @@ def is_admin(user_id: int) -> bool:
 # /post -> barcha postlar ro'yxati (tanlab yuboriladi); /post <nomi> -> to'g'ridan-to'g'ri o'sha post.
 # Har bir post: announcements/<fayl>.html + .png. Yangi post qo'shish: shu ro'yxatning boshiga yozing.
 POSTS = {
+    "chana": "chana",
     "instagram": "instagram",
     "10tonna": "10tonna",
     "story": "story_post",
@@ -486,6 +487,7 @@ POSTS = {
     "yangiliklar": "yangiliklar",
 }
 POST_TITLES = {
+    "chana": "🛷 Yangi oʻyin: Chana poygasi (3 tilda)",
     "instagram": "📸 Instagram'ga obuna · +50 kg",
     "10tonna": "❄️ 10 tonna qor",
     "story": "📲 Storyga qoʻyish yoʻriqnomasi",
@@ -505,7 +507,10 @@ def post_parts(name: str = DEFAULT_POST, lang: str | None = None):
         path = os.path.join(ANN_DIR, base + ".html")
     with open(path, encoding="utf-8") as f:
         caption = f.read().strip()
-    with open(os.path.join(ANN_DIR, base + ".png"), "rb") as f:
+    png = os.path.join(ANN_DIR, f"{base}.{lang}.png")
+    if lang == "uz" or not os.path.exists(png):
+        png = os.path.join(ANN_DIR, base + ".png")
+    with open(png, "rb") as f:
         photo = f.read()
     with texts.use(lang):
         if name == "story":
@@ -514,6 +519,8 @@ def post_parts(name: str = DEFAULT_POST, lang: str | None = None):
             return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[btn]])
         if name == "instagram":
             return photo, caption, ig_keyboard()
+        if name == "chana" and WEBAPP_URL:
+            return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_SLED, "/?open=sled")]])
         kb = InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_PLAY)]]) if WEBAPP_URL else None
         return photo, caption, kb
 
@@ -882,17 +889,17 @@ async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
     stats = {"ok": 0, "blocked": 0, "failed": 0}
     try:
         parts = {lg: post_parts(name, lg) for lg in texts.LANGS}
-        photo = parts["uz"][0]
         langs = await db.user_langs()
-        file_id = None
+        file_ids = {}   # rasm (har til uchun) bir marta yuklanadi, keyin file_id bilan yuboriladi
         for uid in await db.all_user_ids():
-            _, caption, kb = parts[texts.norm(langs.get(uid))]
+            lg = texts.norm(langs.get(uid))
+            photo, caption, kb = parts[lg]
             for _ in range(3):
                 try:
-                    media = file_id or BufferedInputFile(photo, "post.png")
+                    media = file_ids.get(photo) or BufferedInputFile(photo, "post.png")
                     msg = await bot.send_photo(uid, media, caption=caption, reply_markup=kb)
-                    if file_id is None and msg.photo:
-                        file_id = msg.photo[-1].file_id   # rasmni qayta yuklamaslik uchun
+                    if photo not in file_ids and msg.photo:
+                        file_ids[photo] = msg.photo[-1].file_id
                     stats["ok"] += 1
                     break
                 except TelegramRetryAfter as e:
