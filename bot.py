@@ -1141,6 +1141,18 @@ async def setup_commands(bot: Bot):
         await bot.set_my_commands(cmds(m.COMMANDS_PRIVATE), BotCommandScopeAllPrivateChats(), language_code=code)
         await bot.set_my_commands(cmds(m.COMMANDS_GROUP), BotCommandScopeAllGroupChats(), language_code=code)
     private = cmds(texts.texts_uz.COMMANDS_PRIVATE)
+    # "Bu bot nima qila oladi?" oynasi va profildagi qisqa tavsif — uch tilda (o'zgargandagina yuboriladi)
+    for lg, code in (("uz", None), ("ru", "ru"), ("en", "en")):
+        m = texts._MODULES[lg]
+        try:
+            cur = await bot.get_my_description(language_code=code)
+            if cur.description != m.BOT_DESCRIPTION:
+                await bot.set_my_description(m.BOT_DESCRIPTION, language_code=code)
+            cur = await bot.get_my_short_description(language_code=code)
+            if cur.short_description != m.BOT_SHORT:
+                await bot.set_my_short_description(m.BOT_SHORT, language_code=code)
+        except (TelegramBadRequest, TelegramRetryAfter) as e:
+            log.warning("bot tavsifi (%s) o'rnatilmadi: %s", lg, e)
     admin = private + [BotCommand(command="stat", description="📊 Statistika (admin)"),
                        BotCommand(command="ruxsat", description="👥 Reytingdan yozish ruxsati (admin)"),
                        BotCommand(command="post", description="📣 Hammaga post (admin)")]

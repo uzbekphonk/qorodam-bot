@@ -364,3 +364,21 @@ COMMANDS_GROUP = [("qorodam", "Show the group snowman"), ("qor", "Add snow"),
 def human_wait(seconds: int) -> str:
     h, m = seconds // 3600, (seconds % 3600) // 60
     return f"{h} h {m} min" if h else f"{max(m, 1)} min"
+
+
+# bot haqida: /start dan oldin ko'rinadigan "Bu bot nima qila oladi?" (512 belgigacha) va profildagi qisqa tavsif (120)
+BOT_DESCRIPTION = """❄️ Welcome to the Snowman game!
+
+Build one snowman together with your friends.
+
+🧤 How to play:
+• Tap «Add snow» every 2 hours
+• Your snowman grows and reaches new stages
+• If nobody adds snow, the snowman melts a little
+• Whoever adds the most becomes the «Most active»
+
+🎁 New accessories unlock (hat, scarf, buttons).
+🛷 Sled race and 🧠 a «How well do you know me?» quiz.
+
+👥 Invite your friends and build the biggest snowman before the holidays!"""
+BOT_SHORT = "⛄ Build a snowman with friends and race on sleds! Play in private chat and in groups."

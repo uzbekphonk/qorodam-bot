@@ -529,3 +529,21 @@ COMMANDS_GROUP = [("qorodam", "Guruh qor odamini koʻrsatish"), ("qor", "Qor qo�
 
 def human_wait(seconds: int) -> str:
     return game.human_wait(seconds)
+
+
+# bot haqida: /start dan oldin ko'rinadigan "Bu bot nima qila oladi?" (512 belgigacha) va profildagi qisqa tavsif (120)
+BOT_DESCRIPTION = """❄️ Qor odam oʻyiniga xush kelibsiz!
+
+Doʻstlaringiz bilan bitta qor odam yasang.
+
+🧤 Qanday oʻynaladi:
+• Har 2 soatda «Qor qoʻshish» tugmasini bosing
+• Qor odam oʻsib, yangi bosqichga oʻtadi
+• Hech kim qoʻshmasa, qor odam biroz eriydi
+• Eng koʻp qor qoʻshgan doʻst «Eng faol qorchi» boʻladi
+
+🎁 Yangi aksessuarlar (shlyapa, sharf, tugma) ochiladi.
+🛷 Chana poygasi va 🧠 «Meni qanchalik bilasan?» viktorinasi.
+
+👥 Doʻstlaringizni taklif qiling va bayramgacha eng katta qor odamni yasang!"""
+BOT_SHORT = "⛄ Doʻstlar bilan qor odam yasang, chana poygasida uching! Shaxsiy chatda va guruhda oʻynaladi."
