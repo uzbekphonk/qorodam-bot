@@ -278,7 +278,7 @@ def render_story(bot_username: str) -> bytes:
     _text(d, (540, 920), t[5], f_txt, C("#e8f0ff"))
 
     # pastki chaqiriq: havola
-    handle = "@" + clean(bot_username or "QorOdam_ai", 32)
+    handle = "@" + clean(bot_username or "QorOdam_ai_Bot", 32)
     d.rounded_rectangle([v(90), v(1620), v(990), v(1830)], radius=v(46), fill=C("#0e1f45", 235))
     _text(d, (540, 1680), t[6], f_txt, C("#9fb3d9"))
     _text(d, (540, 1765), handle, font("InterDisplay-ExtraBold.otf", 74), C("#ffd34a"))

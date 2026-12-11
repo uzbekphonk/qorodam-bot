@@ -159,7 +159,7 @@ class Api:
         if ctx["is_group"]:
             share = f"https://t.me/{username}?startapp={encode_group(chat_id)}"
         else:
-            share = f"https://t.me/{username}?startapp=ref_{user.id}"
+            share = f"https://t.me/{username}?start=ref_{user.id}"   # ?start= doim ishlaydi (Mini App sozlanmagan bo'lsa ham)
         return {
             "lang": texts.get_lang(),
             "title": texts.snow_title(sm["title"], ctx["is_group"]), "isGroup": ctx["is_group"], "kg": kg,
@@ -199,7 +199,7 @@ class Api:
 
     async def h_story_png(self, request):
         """Storyga qo'yiladigan 9:16 rasm (Telegram shareToStory shu manzildan oladi)."""
-        name = self.username() or "QorOdam_ai"
+        name = self.username() or "QorOdam_ai_Bot"
         lang = texts.norm(request.query.get("lang"))
         key = f"{name}:{lang}"
         if key not in self._story_png:

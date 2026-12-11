@@ -113,7 +113,7 @@ def main():
 
     # pastki chaqiriq
     f_cta = font("InterDisplay-ExtraBold.otf", 46)
-    cta = "Hoziroq oʻynang  →  @QorOdam_ai"
+    cta = "Hoziroq oʻynang  →  @QorOdam_ai_Bot"
     cw = d.textlength(cta, font=f_cta) / K + 90
     cx = W / 2
     d.rounded_rectangle([v(cx - cw / 2), v(1196), v(cx + cw / 2), v(1290)], radius=v(47), fill=C("#f29c1f"))

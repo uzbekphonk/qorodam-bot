@@ -1132,7 +1132,7 @@ function fillRules() {
 }
 $("swap").onclick = () => {
   haptic("impactOccurred", "light");
-  const url = S.isGroup ? `https://t.me/${S.botUsername}?startapp=me` : S.groupLink;
+  const url = S.isGroup ? `https://t.me/${S.botUsername}?start=play` : S.groupLink;
   tg ? tg.openTelegramLink(url) : open(url);
 };
 

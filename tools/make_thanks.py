@@ -54,7 +54,7 @@ def main():
         text(d, (540, 985 + i * 42), ln.replace(" 🎁", ""), fb, C("#5c4a2a"), anchor="mm")
 
     f_cta = font("InterDisplay-ExtraBold.otf", 46)
-    cta = "Oʻynash  →  @QorOdam_ai"
+    cta = "Oʻynash  →  @QorOdam_ai_Bot"
     cw = d.textlength(cta, font=f_cta) / K + 90
     d.rounded_rectangle([v(540 - cw / 2), v(1196), v(540 + cw / 2), v(1290)], radius=v(47), fill=C("#f29c1f"))
     d.rounded_rectangle([v(540 - cw / 2), v(1186), v(540 + cw / 2), v(1280)], radius=v(47), fill=C("#ffcf3f"))

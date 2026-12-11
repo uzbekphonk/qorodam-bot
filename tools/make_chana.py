@@ -15,13 +15,13 @@ ANN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 T = {
     "uz": {"tag": "YANGI OʻYIN!", "t1": "Chana", "t2": "poygasi", "sub": "Qor odam botida endi chanada uchamiz!",
            "f": [("❄", "Qor parchalarini yigʻing"), ("🌲", "Archa va toshlardan qoching"), ("+", "10 poyga, 3 tasida kg")],
-           "cta": "Oʻynash  →  @QorOdam_ai"},
+           "cta": "Oʻynash  →  @QorOdam_ai_Bot"},
     "ru": {"tag": "НОВАЯ ИГРА!", "t1": "Гонка", "t2": "на санках", "sub": "В боте Снеговик теперь можно кататься на санках!",
            "f": [("❄", "Собирайте снежинки"), ("🌲", "Объезжайте ёлки и камни"), ("+", "10 заездов, за 3 — кг")],
-           "cta": "Играть  →  @QorOdam_ai"},
+           "cta": "Играть  →  @QorOdam_ai_Bot"},
     "en": {"tag": "NEW GAME!", "t1": "Sled", "t2": "race", "sub": "Now you can ride a sled in the Snowman bot!",
            "f": [("❄", "Collect snowflakes"), ("🌲", "Dodge trees and rocks"), ("+", "10 runs, kg for 3 of them")],
-           "cta": "Play  →  @QorOdam_ai"},
+           "cta": "Play  →  @QorOdam_ai_Bot"},
 }
 
 

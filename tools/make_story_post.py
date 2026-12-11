@@ -52,7 +52,7 @@ def main():
     text(d, (70, 255), f"+{game.STORY_BONUS} kg ol!", f_h, C("#ffcf3f"))
 
     # o'ngda: story rasmining kichik nusxasi (telefon ekranidek)
-    story = Image.open(io.BytesIO(render.render_story("QorOdam_ai"))).convert("RGB")
+    story = Image.open(io.BytesIO(render.render_story("QorOdam_ai_Bot"))).convert("RGB")
     tw_, th_ = 300, 533
     thumb = story.resize((v(tw_), v(th_)), Image.LANCZOS)
     x0, y0 = 720, 380
@@ -80,7 +80,7 @@ def main():
         text(d, (cx, 1065), big, f_k, col, anchor="mm")
         text(d, (cx, 1118), small, f_s, C("#cfe0ff"), anchor="mm")
 
-    text(d, (540, 1235), "Haftada 1 marta · @QorOdam_ai", font("Inter-Bold.otf", 30), C("#2b4f8f"), anchor="mm")
+    text(d, (540, 1235), "Haftada 1 marta · @QorOdam_ai_Bot", font("Inter-Bold.otf", 30), C("#2b4f8f"), anchor="mm")
 
     out = img.resize((W, H), Image.LANCZOS)
     out.save(OUT, "PNG", optimize=True)
