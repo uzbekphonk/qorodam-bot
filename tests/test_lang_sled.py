@@ -166,6 +166,12 @@ async def api_part():
     r = await db.sled_finish(run, 5001, 2000, 1000, day, t0 + 20)
     check(r["score"] <= 20 * game.SLED_MAX_SPEED + 5 and r["snow"] <= r["score"] // game.SLED_MIN_GAP + 1,
           "Masofa vaqtga, qor masofaga qarab cheklanadi")
+    info = await db.sled_info(5001, day)
+    for _ in range(info["plays"]):
+        run = await db.sled_start(5001, day, t0)
+        await db.sled_finish(run, 5001, 100, 3, day, t0 + 30)
+    check(await db.sled_start(5001, day, t0) is None and (await db.sled_info(5001, day))["plays"] == 0,
+          f"Kuniga {game.SLED_DAILY_PLAYS} ta poygadan ortiq o'ynab bo'lmaydi")
     top = await db.sled_top()
     check(top and top[0]["user_id"] == 5001 and top[0]["best"] >= 600, "Rekordlar ro'yxati")
     st = await db.stats(day)

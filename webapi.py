@@ -184,7 +184,8 @@ class Api:
             "rules": {"referral": game.REFERRAL_BONUS, "welcome": game.WELCOME_BONUS,
                       "quizSizes": list(game.QUIZ_SIZES)},
             "quiz": {"id": quiz["id"], "link": self.quiz_link(quiz["id"]), "answered": quiz_done} if quiz else None,
-            "sled": {**await self.db.sled_info(user.id, day), "daily": game.SLED_DAILY_REWARDS, "maxKg": game.SLED_MAX_KG},
+            "sled": {**await self.db.sled_info(user.id, day), "daily": game.SLED_DAILY_REWARDS,
+                     "dailyPlays": game.SLED_DAILY_PLAYS, "maxKg": game.SLED_MAX_KG},
             "donate": {"amounts": list(game.DONATE_AMOUNTS), "min": game.DONATE_MIN, "max": game.DONATE_MAX},
         }
 
@@ -414,7 +415,10 @@ class Api:
         user, body = await self.user_only(request)
         await self.db.get_snowman(user.id, texts.texts_uz.private_title(user.first_name or "Mening"), False, game.today())
         run = await self.db.sled_start(user.id, game.today(), time.time())
-        return web.json_response({"ok": True, "run": run, **await self.db.sled_info(user.id, game.today())})
+        info = await self.db.sled_info(user.id, game.today())
+        if run is None:   # bugungi 10 ta poyga tugadi
+            return web.json_response({"ok": False, "error": "limit", **info}, status=429)
+        return web.json_response({"ok": True, "run": run, **info})
 
     async def h_sled_finish(self, request):
         user, body = await self.user_only(request)

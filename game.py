@@ -31,7 +31,8 @@ DONATE_AMOUNTS = (5, 10, 25, 50, 100, 250, 500)   # ⭐ tugmalari
 DONATE_MIN, DONATE_MAX = 5, 10000
 
 # chana poygasi
-SLED_DAILY_REWARDS = 3      # kuniga nechta poyga kg beradi
+SLED_DAILY_PLAYS = 10       # kuniga nechta poyga o'ynash mumkin
+SLED_DAILY_REWARDS = 3      # ulardan nechtasi kg beradi (birinchi 3 tasi)
 SLED_MAX_KG = 10            # bitta poygadan eng ko'pi
 SLED_MAX_SPEED = 30         # m/s — undan tez yurib bo'lmaydi (yolg'on natijaga qarshi)
 SLED_MIN_GAP = 3            # qor parchalari orasidagi eng kam masofa (m)

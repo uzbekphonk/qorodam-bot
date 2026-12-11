@@ -151,7 +151,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .langs button{flex:1;height:44px;border-radius:13px;background:#fff;box-shadow:0 3px 0 #e5d6b8;font-weight:900;font-size:14px;color:var(--ink)}
 .langs button.on{background:var(--gold);box-shadow:0 3px 0 var(--gold2)}
 /* chana poygasi */
-.sled{position:fixed;inset:0;z-index:46;display:none;background:#eef5ff;touch-action:none}
+.sled{position:fixed;inset:0;z-index:46;display:none;background:#c9d8ec;touch-action:none}
 .sled.on{display:block}
 #sledCv{position:absolute;inset:0;width:100%;height:100%}
 .shud{position:absolute;left:0;right:0;top:0;z-index:2;display:flex;gap:8px;align-items:center;
@@ -164,6 +164,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .spanel h3{text-align:center;font-size:23px;font-weight:900;margin:4px 0 8px}
 .spanel .sic{text-align:center;font-size:58px;line-height:1}
 .spanel .big-stat{margin:8px 0}
+.spanel .big-stat b{font-size:22px}
 .newbest{text-align:center;font-weight:900;color:var(--red);font-size:17px;margin-bottom:4px}
 .donNote{text-align:center;font-weight:700;font-size:14px;color:#8a7350;min-height:20px}
 .rule{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #efe2c6;font-weight:700;font-size:14.5px;line-height:1.4}
@@ -407,7 +408,7 @@ uz: {
     ["👥", "Guruhda hamma <b>bitta qor odamni</b> birga yasaydi, shaxsiy chatda — oʻzingizniki."],
     ["🤝", "Doʻst taklif qilsangiz: <b>+20 kg</b> va <b>1 ta qoʻshimcha qor qoʻshish</b> imkoniyati."],
     ["🧠", "Oʻzingiz haqingizda <b>5, 10 yoki 15 savollik</b> viktorina tuzing. Doʻstingiz <b>80%</b> ini topsa (4/5, 8/10, 12/15), unga 1 ta qoʻshimcha imkoniyat beriladi."],
-    ["🛷", "<b>Chana poygasi</b>: tepalikdan tushing, qor yigʻing va kuniga <b>3 marta</b> qor odamingizga kg oling."]],
+    ["🛷", "<b>Chana poygasi</b>: tepalikdan tushing, qor yigʻing. Kuniga <b>10 ta</b> poyga, birinchi <b>3 tasi</b> qor odamingizga kg beradi."]],
   hDon: "⭐ Qoʻllab-quvvatlash", don1: "Oʻyin bepul. Telegram Stars bilan donat qilsangiz, serverlar va yangi oʻyinlarga yordam berasiz.",
   don2: "Rahmat sovgʻasi: har <b>1 ⭐ = +1 kg</b> qor odamingizga.", donCustom: "Oʻz summangiz", donGo: "Donat qilish",
   donMin: (a, b) => `${a} dan ${b} gacha ⭐ kiriting`, donOpening: "Toʻlov oynasi ochilmoqda…", donThanks: n => `💛 Rahmat! +${n} kg qoʻshildi.`,
@@ -434,10 +435,11 @@ uz: {
   ago0: "bugun", ago1: "kecha", agoN: d => `${d} kun oldin`,
   outside: "Bu oʻyin Telegram ichida ochiladi.<br>Botga kirib «Oʻynash» tugmasini bosing.",
   sTitle: "Chana poygasi", sSub: "Tepalikdan tushing, daraxt va toshlarga urilmang, qor parchalarini yigʻing!",
-  sHow: "👆 Barmogʻingizni chapga-oʻngga suring", sBest: "Rekord", sLeft: "Mukofotli poyga", sLeftV: (a, b) => `${a}/${b} qoldi`,
+  sHow: "👆 Barmogʻingizni chapga-oʻngga suring", sBest: "Rekord", sLeft: "Mukofotli", sPlays: "Bugungi poygalar", sLeftV: (a, b) => `${a}/${b} qoldi`,
+  sLimit: "Bugungi 10 ta poyga tugadi — ertaga yana oʻynang! ⏰",
   sStart: "🛷 Boshlash", sAgain: "🛷 Yana poyga", sTop: "🏆 Rekordlar", sClose: "Chiqish",
   sDist: "masofa", sSnow: "qor", sCrash: ["Daraxtga urildingiz!", "Toshga urildingiz!", "Qor odamga urildingiz!"],
-  sKg: k => `+${k} kg qor odamingizga!`, sNoKg: "Bugungi mukofotli poygalar tugadi — ertaga yana kg beriladi.",
+  sKg: k => `+${k} kg qor odamingizga!`, sNoKg: "Bu poyga rekord uchun: qor faqat kunning birinchi 3 ta poygasida beriladi.",
   sTooShort: "Kg olish uchun kamida 50 m yuring.", sNewBest: "🏆 Yangi rekord!", sOffline: "Internet yoʻq — natija saqlanmadi.",
   sTopH: "🏆 Chana rekordlari", sNoRuns: "Hali hech kim poyga qilmagan. Birinchi boʻling!", sJump: "Sakrash!",
 },
@@ -482,7 +484,7 @@ ru: {
     ["👥", "В группе все лепят <b>одного снеговика</b>, в личном чате — своего."],
     ["🤝", "За приглашённого друга: <b>+20 кг</b> и <b>1 дополнительное добавление</b> снега."],
     ["🧠", "Составьте викторину о себе на <b>5, 10 или 15 вопросов</b>. Если друг угадает <b>80%</b> (4/5, 8/10, 12/15), он получит 1 доп. добавление."],
-    ["🛷", "<b>Гонка на санках</b>: спускайтесь с горы, собирайте снег и <b>3 раза в день</b> получайте кг для снеговика."]],
+    ["🛷", "<b>Гонка на санках</b>: спускайтесь с горы и собирайте снег. <b>10 заездов</b> в день, первые <b>3</b> приносят кг снеговику."]],
   hDon: "⭐ Поддержать", don1: "Игра бесплатная. Донат в Telegram Stars помогает оплачивать серверы и делать новые игры.",
   don2: "Подарок: каждая <b>1 ⭐ = +1 кг</b> вашему снеговику.", donCustom: "Своя сумма", donGo: "Задонатить",
   donMin: (a, b) => `Введите от ${a} до ${b} ⭐`, donOpening: "Открываем окно оплаты…", donThanks: n => `💛 Спасибо! +${n} кг добавлено.`,
@@ -509,10 +511,11 @@ ru: {
   ago0: "сегодня", ago1: "вчера", agoN: d => `${d} дн. назад`,
   outside: "Эта игра открывается внутри Telegram.<br>Зайдите в бота и нажмите «Играть».",
   sTitle: "Гонка на санках", sSub: "Мчитесь с горы, не врезайтесь в ёлки и камни, собирайте снежинки!",
-  sHow: "👆 Водите пальцем влево-вправо", sBest: "Рекорд", sLeft: "Призовые заезды", sLeftV: (a, b) => `осталось ${a}/${b}`,
+  sHow: "👆 Водите пальцем влево-вправо", sBest: "Рекорд", sLeft: "Призовые", sPlays: "Заездов сегодня", sLeftV: (a, b) => `осталось ${a}/${b}`,
+  sLimit: "10 заездов на сегодня закончились — приходите завтра! ⏰",
   sStart: "🛷 Старт", sAgain: "🛷 Ещё заезд", sTop: "🏆 Рекорды", sClose: "Выйти",
   sDist: "дистанция", sSnow: "снег", sCrash: ["Врезались в ёлку!", "Врезались в камень!", "Врезались в снеговика!"],
-  sKg: k => `+${k} кг вашему снеговику!`, sNoKg: "Призовые заезды на сегодня закончились — завтра снова дадим кг.",
+  sKg: k => `+${k} кг вашему снеговику!`, sNoKg: "Этот заезд — за рекордом: снег дают только за первые 3 заезда дня.",
   sTooShort: "Чтобы получить кг, проедьте хотя бы 50 м.", sNewBest: "🏆 Новый рекорд!", sOffline: "Нет интернета — результат не сохранён.",
   sTopH: "🏆 Рекорды на санках", sNoRuns: "Ещё никто не катался. Будьте первым!", sJump: "Прыжок!",
 },
@@ -557,7 +560,7 @@ en: {
     ["👥", "In a group everyone builds <b>one snowman</b> together; in private chat it's your own."],
     ["🤝", "Invite a friend: <b>+20 kg</b> and <b>1 extra snow add</b>."],
     ["🧠", "Make a <b>5, 10 or 15-question</b> quiz about yourself. If a friend scores <b>80%</b> (4/5, 8/10, 12/15), they get 1 extra add."],
-    ["🛷", "<b>Sled race</b>: ride down the hill, collect snow and earn kg for your snowman <b>3 times a day</b>."]],
+    ["🛷", "<b>Sled race</b>: ride down the hill and collect snow. <b>10 runs</b> a day, the first <b>3</b> earn kg for your snowman."]],
   hDon: "⭐ Support us", don1: "The game is free. Donating Telegram Stars helps pay for servers and new games.",
   don2: "Thank-you gift: every <b>1 ⭐ = +1 kg</b> for your snowman.", donCustom: "Your amount", donGo: "Donate",
   donMin: (a, b) => `Enter ${a} to ${b} ⭐`, donOpening: "Opening payment…", donThanks: n => `💛 Thank you! +${n} kg added.`,
@@ -584,10 +587,11 @@ en: {
   ago0: "today", ago1: "yesterday", agoN: d => `${d} days ago`,
   outside: "This game opens inside Telegram.<br>Open the bot and tap «Play».",
   sTitle: "Sled race", sSub: "Race down the hill, dodge trees and rocks, collect snowflakes!",
-  sHow: "👆 Slide your finger left and right", sBest: "Best", sLeft: "Prize runs", sLeftV: (a, b) => `${a}/${b} left`,
+  sHow: "👆 Slide your finger left and right", sBest: "Best", sLeft: "Prize runs", sPlays: "Runs today", sLeftV: (a, b) => `${a}/${b} left`,
+  sLimit: "Today's 10 runs are used up — come back tomorrow! ⏰",
   sStart: "🛷 Start", sAgain: "🛷 Ride again", sTop: "🏆 Records", sClose: "Exit",
   sDist: "distance", sSnow: "snow", sCrash: ["You hit a tree!", "You hit a rock!", "You hit a snowman!"],
-  sKg: k => `+${k} kg for your snowman!`, sNoKg: "No more prize runs today — kg again tomorrow.",
+  sKg: k => `+${k} kg for your snowman!`, sNoKg: "This run is for the record: snow is given only for the first 3 runs of the day.",
   sTooShort: "Ride at least 50 m to earn kg.", sNewBest: "🏆 New record!", sOffline: "No connection — result not saved.",
   sTopH: "🏆 Sled records", sNoRuns: "Nobody has raced yet. Be the first!", sJump: "Jump!",
 },
@@ -1385,7 +1389,7 @@ function tree(px, py, s) {
     const top = py - h * (.5 + o * .62), base = py - h * (.12 + o * .55);
     sx.fillStyle = "#1f6b4a"; sx.beginPath(); sx.moveTo(px, top); sx.lineTo(px + w * .5 * k, base); sx.lineTo(px - w * .5 * k, base); sx.fill();
     sx.fillStyle = "#2f8a5f"; sx.beginPath(); sx.moveTo(px, top); sx.lineTo(px + w * .5 * k, base); sx.lineTo(px, base); sx.fill();
-    sx.fillStyle = "#fff"; sx.beginPath(); sx.moveTo(px, top); sx.lineTo(px + w * .2 * k, top + (base - top) * .38);
+    sx.fillStyle = "#eef3fa"; sx.beginPath(); sx.moveTo(px, top); sx.lineTo(px + w * .2 * k, top + (base - top) * .38);
     sx.lineTo(px, top + (base - top) * .3); sx.lineTo(px - w * .2 * k, top + (base - top) * .4); sx.fill();
   }
 }
@@ -1408,7 +1412,7 @@ function snowman(px, py) {
 function flake(px, py, o) {
   const r = PPM * (o.gold ? .42 : .34), a = G.t * 2 + o.ph;
   sx.save(); sx.translate(px, py - PPM * .3 + Math.sin(G.t * 4 + o.ph) * 3); sx.rotate(a * .3);
-  sx.shadowColor = o.gold ? "#ffcf3f" : "#7cc8ff"; sx.shadowBlur = 12;
+  sx.shadowColor = o.gold ? "#ffcf3f" : "#7cc8ff"; sx.shadowBlur = 3;
   sx.strokeStyle = o.gold ? "#ffcf3f" : "#5ab4ff"; sx.lineWidth = Math.max(2, r * .22); sx.lineCap = "round";
   for (let i = 0; i < 6; i++) {
     sx.rotate(Math.PI / 3); sx.beginPath(); sx.moveTo(0, 0); sx.lineTo(0, -r);
@@ -1457,16 +1461,13 @@ function rider(px, py) {
   sx.restore();
 }
 function sledDraw() {
-  const g = sx.createLinearGradient(0, 0, 0, SH); g.addColorStop(0, "#e6f1ff"); g.addColorStop(1, "#fdfeff");
+  // yumshoq, ko'zni qamashtirmaydigan qor rangi (sof oq emas)
+  const g = sx.createLinearGradient(0, 0, 0, SH); g.addColorStop(0, "#bccde4"); g.addColorStop(1, "#dbe5f1");
   sx.fillStyle = g; sx.fillRect(0, 0, SW, SH);
   const py = PLAYER_Y(), toY = y => py - (y - G.dist) * PPM;
-  const sh = G.shake > 0 ? (Math.random() - .5) * 14 * G.shake : 0;
-  sx.save(); sx.translate(sh, sh * .6);
-  // chana izlari va qor to'lqinlari
-  sx.strokeStyle = "rgba(120,160,215,.18)"; sx.lineWidth = 2;
-  for (let i = 0; i < 9; i++) { const yy = ((i * 97 + G.dist * PPM) % (SH + 60)) - 30;
-    sx.beginPath(); sx.moveTo((i * 131) % SW, yy); sx.quadraticCurveTo((i * 131) % SW + 40, yy + 8, (i * 131) % SW + 90, yy); sx.stroke(); }
-  sx.strokeStyle = "rgba(160,190,230,.35)"; sx.lineWidth = 3;
+  sx.save();
+  // chana izlari (ekran silkinmaydi, harakatlanuvchi chiziqlar yo'q — ko'z charchamasin)
+  sx.strokeStyle = "rgba(120,150,195,.35)"; sx.lineWidth = 3;
   for (const off of [-.32, .32]) { sx.beginPath(); for (let k = 0; k < G.trailPts.length; k++) {
     const p = G.trailPts[k], X = (p.x + off) * PPM, Y = toY(p.y); k ? sx.lineTo(X, Y) : sx.moveTo(X, Y); } sx.stroke(); }
   const all = G.decor.map(d => ({ k: "dtree", x: d.x, y: d.y, s: d.s })).concat(G.objs).sort((a, b) => b.y - a.y);
@@ -1487,7 +1488,7 @@ function sledDraw() {
   sx.globalAlpha = 1;
   sx.restore();
   if (G.count > 0) {
-    sx.fillStyle = "rgba(8,22,52,.35)"; sx.fillRect(0, 0, SW, SH);
+    sx.fillStyle = "rgba(8,22,52,.25)"; sx.fillRect(0, 0, SW, SH);
     sx.fillStyle = "#fff"; sx.font = "900 120px Nunito,sans-serif"; sx.textAlign = "center"; sx.textBaseline = "middle";
     sx.fillText(Math.ceil(G.count), SW / 2, SH * .42); sx.font = "800 18px Nunito,sans-serif"; sx.fillText(t("sHow"), SW / 2, SH * .42 + 90);
     sx.textBaseline = "alphabetic";
@@ -1503,7 +1504,7 @@ function sledStep(dt) {
   G.pops = G.pops.filter(p => p.l > 0);
   if (G.count > 0) { const c0 = Math.ceil(G.count); G.count -= dt; if (Math.ceil(G.count) !== c0 && G.count > 0) tone(520, .12, "square", .05); if (G.count <= 0) tone(880, .25, "square", .06); return; }
   if (G.over) { G.crash = Math.max(0, G.crash - dt); G.shake = Math.max(0, G.shake - dt * 2); return; }
-  G.speed = Math.min(24, 9 + G.dist * .011);
+  G.speed = Math.min(20, 8 + G.dist * .008);
   G.dist += G.speed * dt;
   const prev = G.x;
   G.x += (G.tx - G.x) * Math.min(1, dt * 9);
@@ -1513,7 +1514,7 @@ function sledStep(dt) {
   if (!G.trailPts.length || G.dist - G.trailPts[G.trailPts.length - 1].y > .6) G.trailPts.push({ x: G.x, y: G.dist });
   G.trailPts = G.trailPts.filter(p => G.dist - p.y < 30);
   // qor sachrashi
-  if (G.jump <= 0 && Math.random() < .7) G.parts.push({ x: G.x * PPM + rnd(-12, 12), y: PLAYER_Y() + 14, vx: rnd(-60, 60) - G.vx * 8, vy: rnd(-90, -30), r: rnd(1.5, 3.5), l: .6 });
+  if (G.jump <= 0 && Math.random() < .3) G.parts.push({ x: G.x * PPM + rnd(-12, 12), y: PLAYER_Y() + 14, vx: rnd(-50, 50) - G.vx * 6, vy: rnd(-70, -25), r: rnd(1.5, 3), l: .5, c: "#eef3fa" });
   while (G.nextRow < G.dist + AHEAD()) spawnRow(G.nextRow);
   while (G.nextDecor < G.dist + AHEAD()) addDecor(G.nextDecor);
   G.objs = G.objs.filter(o => G.dist - o.y < 6);
@@ -1533,9 +1534,9 @@ function sledStep(dt) {
       G.pops.push({ t: t("sJump"), x: G.x * PPM, y: PLAYER_Y() - 70, l: 1.2, c: "#2ea6f2" }); } continue; }
     if (G.jump > 0) continue;
     // to'qnashuv
-    G.over = true; G.crash = .5; G.shake = 1; G.crashKind = o.k === "tree" ? 0 : o.k === "rock" ? 1 : 2;
+    G.over = true; G.crash = .5; G.shake = 0; G.crashKind = o.k === "tree" ? 0 : o.k === "rock" ? 1 : 2;
     haptic("notificationOccurred", "error"); tone(140, .35, "sawtooth", .09); tone(90, .4, "sine", .1, .05);
-    for (let i = 0; i < 26; i++) G.parts.push({ x: G.x * PPM, y: PLAYER_Y(), vx: rnd(-220, 220), vy: rnd(-320, -60), r: rnd(2, 5), l: 1, c: i % 4 ? "#fff" : "#e8394a" });
+    for (let i = 0; i < 14; i++) G.parts.push({ x: G.x * PPM, y: PLAYER_Y(), vx: rnd(-160, 160), vy: rnd(-240, -60), r: rnd(2, 4), l: .8, c: "#eef3fa" });
     setTimeout(sledEnd, 900);
     break;
   }
@@ -1563,21 +1564,31 @@ addEventListener("keydown", e => {
 
 /* --- oynalar --- */
 function sledPanel(html) { $("sPanel").innerHTML = html; $("sPanel").hidden = !html; }
+const DAILY = () => S && S.sled ? S.sled.daily : 3, PLAYS = () => S && S.sled ? S.sled.dailyPlays || 10 : 10;
+const noPlays = () => SL.info && SL.info.plays === 0;
 function statsBox() {
-  const i = SL.info || { best: 0, left: S && S.sled ? S.sled.left : 3 }, daily = S && S.sled ? S.sled.daily : 3;
+  const i = SL.info || { best: 0, left: DAILY(), plays: PLAYS() };
   return `<div class="big-stat"><div><b>${i.best} m</b><small>${t("sBest")}</small></div>
-    <div><b>${i.left}/${daily}</b><small>${t("sLeft")}</small></div></div>`;
+    <div><b>${i.plays ?? PLAYS()}/${PLAYS()}</b><small>${t("sPlays")}</small></div>
+    <div><b>${i.left}/${DAILY()}</b><small>${t("sLeft")}</small></div></div>`;
+}
+const goBtn = label => noPlays() ? `<div class="reward" style="background:#efe2c6;box-shadow:0 4px 0 #d8c8a6">${t("sLimit")}</div>`
+  : `<button class="btn gold" id="sGo">${label}</button>`;
+function bindPanel() {
+  if ($("sGo")) $("sGo").onclick = sledGo;
+  if ($("sTopB")) $("sTopB").onclick = sledTop;
+  if ($("sOut")) $("sOut").onclick = closeSled;
 }
 function sledHome() {
   sledPanel(`<div class="sic">🛷</div><h3>${t("sTitle")}</h3><p class="note" style="text-align:center;margin-bottom:12px">${t("sSub")}</p>
     ${statsBox()}<p class="hint">${t("sHow")}</p>
-    <button class="btn gold" id="sGo">${t("sStart")}</button>
+    ${goBtn(t("sStart"))}
     <div class="brow"><button class="btn light" id="sTopB">${t("sTop")}</button><button class="btn light" id="sOut">${t("sClose")}</button></div>`);
-  $("sGo").onclick = sledGo; $("sTopB").onclick = sledTop; $("sOut").onclick = closeSled;
+  bindPanel();
 }
 async function openSled() {
   closeAll(); SL.on = true; $("sled").classList.add("on"); sledSize(); sledReset(); G.trailPts = [];
-  SL.play = false; SL.info = S && S.sled ? { best: S.sled.best, left: S.sled.left } : null;
+  SL.play = false; SL.info = S && S.sled ? { best: S.sled.best, left: S.sled.left, plays: S.sled.plays } : null;
   sledHome(); lastT = 0; cancelAnimationFrame(SL.raf); SL.raf = requestAnimationFrame(sledLoop);
   $("sDist").textContent = "0 m"; $("sSnow").textContent = "❄️ 0";
 }
@@ -1585,17 +1596,22 @@ function closeSled() {
   SL.on = false; SL.play = false; cancelAnimationFrame(SL.raf); $("sled").classList.remove("on"); load();
 }
 async function sledGo() {
+  if (noPlays()) { sledHome(); return; }
   haptic("impactOccurred", "medium");
   sledPanel(""); sledReset(); G.trailPts = []; G.count = 3; SL.play = true; SL.run = null; SL.started = Date.now();
   $("sDist").textContent = "0 m"; $("sSnow").textContent = "❄️ 0";
-  try { const r = await api("sled/start"); SL.run = r.run; SL.info = { best: r.best, left: r.left }; } catch (e) { SL.run = null; }
+  try { const r = await api("sled/start"); SL.run = r.run; SL.info = { best: r.best, left: r.left, plays: r.plays }; }
+  catch (e) {
+    SL.run = null;
+    if (e.code === "limit") { SL.play = false; SL.info = Object.assign(SL.info || {}, { plays: 0 }); sledHome(); }
+  }
 }
 async function sledEnd() {
   SL.play = false;
   const score = Math.floor(G.dist), snow = G.snow;
   let r = null;
   if (SL.run) { try { r = await api("sled/finish", { run: SL.run, score, snow }); } catch (e) { r = null; } SL.run = null; }
-  if (r) { SL.info = { best: r.best, left: r.left }; if (S && S.sled) { S.sled.best = r.best; S.sled.left = r.left; } }
+  if (r) { SL.info = { best: r.best, left: r.left, plays: r.plays }; if (S && S.sled) { S.sled.best = r.best; S.sled.left = r.left; S.sled.plays = r.plays; } }
   const kgLine = !r ? `<p class="hint warn">${t("sOffline")}</p>`
     : r.kg ? `<div class="reward">🎁 ${t("sKg", r.kg)}</div>`
     : score < 50 ? `<p class="hint">${t("sTooShort")}</p>` : `<p class="hint">${t("sNoKg")}</p>`;
@@ -1604,21 +1620,21 @@ async function sledEnd() {
     ${r && r.newBest ? `<div class="newbest">${t("sNewBest")}</div>` : ""}
     <div class="big-stat"><div><b>${score} m</b><small>${t("sDist")}</small></div><div><b>❄️ ${snow}</b><small>${t("sSnow")}</small></div></div>
     ${kgLine}
-    <button class="btn gold" id="sGo">${t("sAgain")}</button>
+    ${goBtn(t("sAgain"))}
     <div class="brow"><button class="btn light" id="sTopB">${t("sTop")}</button><button class="btn light" id="sOut">${t("sClose")}</button></div>`);
-  $("sGo").onclick = sledGo; $("sTopB").onclick = sledTop; $("sOut").onclick = closeSled;
+  bindPanel();
 }
 async function sledTop() {
   haptic("selectionChanged");
   sledPanel(`<h3>${t("sTopH")}</h3><div class="empty">${t("wait")}</div>`);
   let r = null; try { r = await api("sled/top"); } catch (e) {}
   const items = r ? r.items : [];
-  if (r) SL.info = { best: r.best, left: r.left };
+  if (r) SL.info = { best: r.best, left: r.left, plays: r.plays };
   sledPanel(`<h3>${t("sTopH")}</h3><div class="scroll" style="max-height:46vh">${items.length ? items.map((x, i) => `<div class="row${x.me ? " me" : ""}">
       <div class="rk">${["🥇", "🥈", "🥉"][i] || i + 1}</div><div class="av" style="background:${colorOf(x.name)};margin:0">${esc([...x.name][0] || "?")}</div>
       <div class="rn">${esc(x.name)}</div><div class="rv">${x.best} m</div></div>`).join("") : `<div class="empty">${r ? t("sNoRuns") : t("loadFail")}</div>`}</div>
-    <div class="brow" style="margin-top:10px"><button class="btn light" id="sBack">${t("back")}</button><button class="btn gold" id="sGo">${t("sStart")}</button></div>`);
-  $("sBack").onclick = sledHome; $("sGo").onclick = sledGo;
+    <div class="brow" style="margin-top:10px"><button class="btn light" id="sBack">${t("back")}</button>${noPlays() ? "" : `<button class="btn gold" id="sGo">${t("sStart")}</button>`}</div>`);
+  $("sBack").onclick = sledHome; bindPanel();
 }
 $("sX").onclick = closeSled;
 document.addEventListener("visibilitychange", () => { lastT = 0; });

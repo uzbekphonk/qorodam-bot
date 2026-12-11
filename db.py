@@ -357,8 +357,13 @@ class DB:
             await s.run("UPDATE users SET lang=? WHERE user_id=?", lang, user_id)
 
     # ---------- chana poygasi ----------
-    async def sled_start(self, user_id: int, day: date, now: float) -> int:
+    async def sled_start(self, user_id: int, day: date, now: float):
+        """Yangi poyga. Bugungi poygalar (SLED_DAILY_PLAYS) tugagan bo'lsa None."""
         async with self.w() as s:
+            played = (await s.one("SELECT COUNT(*) AS c FROM sled_runs WHERE user_id=? AND day=? AND done=1",
+                                  user_id, day.isoformat()))["c"]
+            if played >= game.SLED_DAILY_PLAYS:
+                return None
             # tugallanmagan eski poygalar keraksiz — o'chiramiz (bazani to'ldirmasin)
             await s.run("DELETE FROM sled_runs WHERE user_id=? AND done=0", user_id)
             await s.run("INSERT INTO sled_runs(user_id, day, started) VALUES(?,?,?)", user_id, day.isoformat(), now)
@@ -384,14 +389,20 @@ class DB:
                 await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?", kg, kg, user_id)
             sm = await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id)
             left = max(0, game.SLED_DAILY_REWARDS - rewarded - (1 if kg else 0))
+            played = (await s.one("SELECT COUNT(*) AS c FROM sled_runs WHERE user_id=? AND day=? AND done=1",
+                                  user_id, day.isoformat()))["c"]
             return {"score": score, "snow": snow, "kg": kg, "left": left, "best": max(prev, score),
+                    "plays": max(0, game.SLED_DAILY_PLAYS - played),
                     "newBest": score > prev, "total": sm["kg"] if sm else 0}
 
     async def sled_info(self, user_id: int, day: date) -> dict:
         best = await self._one("SELECT COALESCE(MAX(score),0) AS b FROM sled_runs WHERE user_id=? AND done=1", user_id)
         used = await self._one("SELECT COUNT(*) AS c FROM sled_runs WHERE user_id=? AND day=? AND done=1 AND kg>0",
                                user_id, day.isoformat())
-        return {"best": best["b"], "left": max(0, game.SLED_DAILY_REWARDS - used["c"])}
+        played = await self._one("SELECT COUNT(*) AS c FROM sled_runs WHERE user_id=? AND day=? AND done=1",
+                                 user_id, day.isoformat())
+        return {"best": best["b"], "left": max(0, game.SLED_DAILY_REWARDS - used["c"]),
+                "plays": max(0, game.SLED_DAILY_PLAYS - played["c"])}
 
     async def sled_top(self, limit: int = 10):
         return await self._all(

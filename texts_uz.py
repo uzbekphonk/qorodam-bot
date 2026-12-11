@@ -65,7 +65,7 @@ RULES = (
     f"🤝 Do'st taklif qilsangiz, +{game.REFERRAL_BONUS} kg va 1 ta qo'shimcha qor qo'shish imkoniyati olasiz.\n"
     "🧠 O'zingiz haqingizda 5, 10 yoki 15 savollik viktorina tuzing. Do'stingiz 80% ini topsa (4/5, 8/10, 12/15), "
     "unga 1 ta qo'shimcha imkoniyat beriladi.\n"
-    "🛷 <b>Chana poygasi</b>: Mini App'da chanada tepalikdan tushing, qor yigʻing va kuniga 3 marta qor odamingizga kg oling."
+    "🛷 <b>Chana poygasi</b>: Mini App'da chanada tepalikdan tushing, qor yigʻing. Kuniga 10 ta poyga, birinchi 3 tasi qor odamingizga kg beradi."
 )
 
 

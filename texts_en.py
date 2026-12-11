@@ -56,7 +56,7 @@ RULES = (
     f"🤝 Invite a friend: +{game.REFERRAL_BONUS} kg and 1 extra snow add.\n"
     "🧠 Make a 5, 10 or 15-question quiz about yourself. If a friend gets 80% (4/5, 8/10, 12/15), "
     "they get 1 extra snow add.\n"
-    "🛷 <b>Sled race</b>: in the Mini App ride down the hill, collect snow and earn kg for your snowman 3 times a day."
+    "🛷 <b>Sled race</b>: in the Mini App ride down the hill and collect snow. 10 runs a day, the first 3 earn kg for your snowman."
 )
 
 
