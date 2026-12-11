@@ -19,7 +19,7 @@ from PIL import Image
 import bot as app
 import game
 import webapi
-from tests.simulate import BOT_USER, FakeTelegram, cb_update, fresh_db, msg_update, nxt
+from tests.simulate import feed, BOT_USER, FakeTelegram, cb_update, fresh_db, msg_update, nxt
 from tests.test_miniapp import FakeTG, TOKEN, sign
 
 passed = failed = 0
@@ -67,8 +67,7 @@ async def main():
     pchat = lambda u: Chat(id=u.id, type="private")
 
     async def do(update):
-        await dp.feed_update(bot, update)
-        return session.take()
+        return await feed(dp, bot, session, update)
 
     for u in (admin, ali, vali, helper):
         await do(msg_update(pchat(u), u, "/start"))

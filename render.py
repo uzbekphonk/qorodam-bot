@@ -8,6 +8,7 @@ import unicodedata
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 import game
+import texts
 
 SIZE = 1080
 SS = 2                      # silliq chiqishi uchun 2 baravar katta chizib, keyin kichraytiramiz
@@ -207,26 +208,22 @@ def render_card(title: str, kg: int, today_count: int = 0, melted: bool = False,
 
     # kg va bosqich
     _pill(d, 540, 205, f"{kg} kg", font("Inter-Bold.otf", 50), C("#0e1f45", 200), (255, 255, 255, 255), h=84)
-    _pill(d, 540, 290, game.stage_name(kg), font("Inter-Bold.otf", 34), C("#ffc531"), C("#3a2500"), h=62)
+    _pill(d, 540, 290, texts.stage_name(kg), font("Inter-Bold.otf", 34), C("#ffc531"), C("#3a2500"), h=62)
 
     # pastki panel: progress
     d.rounded_rectangle([v(60), v(965), v(1020), v(1050)], radius=v(30), fill=C("#0e1f45", 225))
-    nxt = game.next_stage(kg)
+    nxt = texts.next_stage(kg)
     f_small = font("Inter-Bold.otf", 28)
-    if nxt:
-        name, need = nxt
-        label = f"{name}: yana {need} kg"
-    else:
-        label = "Eng yuqori bosqich!"
+    label = texts.card_next(*nxt) if nxt else texts.CARD_MAX
     _text(d, (100, 993), label, f_small, (255, 255, 255, 255), anchor="lm")
-    _text(d, (980, 993), f"Bugun: {today_count} kishi", font("Inter-Regular.otf", 26), C("#9fb3d9"), anchor="rm")
+    _text(d, (980, 993), texts.card_today(today_count), font("Inter-Regular.otf", 26), C("#9fb3d9"), anchor="rm")
     p = game.stage_progress(kg)
     d.rounded_rectangle([v(100), v(1015), v(980), v(1033)], radius=v(9), fill=C("#ffffff", 50))
     if p > 0:
         d.rounded_rectangle([v(100), v(1015), v(100 + 880 * max(p, 0.03)), v(1033)], radius=v(9), fill=C("#ffd34a"))
 
     if melted:
-        _pill(d, 860, 420, "Erimoqda!", font("Inter-Bold.otf", 34), C("#e23b4a"), (255, 255, 255, 255), h=66)
+        _pill(d, 860, 420, texts.CARD_MELTING, font("Inter-Bold.otf", 34), C("#e23b4a"), (255, 255, 255, 255), h=66)
 
     out = img.resize((SIZE, SIZE), Image.LANCZOS)
     buf = io.BytesIO()
@@ -265,9 +262,10 @@ def render_story(bot_username: str) -> bytes:
     f_mid = font("Inter-Bold.otf", 46)
     f_txt = font("Inter-Bold.otf", 40)
     # sarlavha
-    _text(d, (540, 300), "Qor odam", f_big, (255, 255, 255, 255))
-    _text(d, (540, 410), "yasaymiz!", f_big, C("#ffd34a"))
-    _text(d, (540, 510), "Telegram'dagi qishki o'yin", f_mid, C("#cfe0ff"))
+    t = texts.STORY_IMG
+    _text(d, (540, 300), t[0], f_big, (255, 255, 255, 255))
+    _text(d, (540, 410), t[1], f_big, C("#ffd34a"))
+    _text(d, (540, 510), t[2], f_mid, C("#cfe0ff"))
 
     # bonuslar
     def badge(y, big, small, bg):
@@ -275,14 +273,14 @@ def render_story(bot_username: str) -> bytes:
         _text(d, (150, y), big, font("InterDisplay-ExtraBold.otf", 60), (255, 255, 255, 255), anchor="lm")
         _text(d, (420, y), small, f_txt, (255, 255, 255, 255), anchor="lm")
 
-    badge(660, "+50 kg", "birinchi kirganga!", C("#e23b4a", 235))
-    badge(800, "+20 kg", "storydan kirganlarga", C("#1f5fbf", 235))
-    _text(d, (540, 920), "Do'stlar bilan birga qor odamni kattalashtir", f_txt, C("#e8f0ff"))
+    badge(660, f"+{game.STORY_FIRST_BONUS} kg", t[3], C("#e23b4a", 235))
+    badge(800, f"+{game.STORY_JOIN_BONUS} kg", t[4], C("#1f5fbf", 235))
+    _text(d, (540, 920), t[5], f_txt, C("#e8f0ff"))
 
     # pastki chaqiriq: havola
     handle = "@" + clean(bot_username or "QorOdam_ai", 32)
     d.rounded_rectangle([v(90), v(1620), v(990), v(1830)], radius=v(46), fill=C("#0e1f45", 235))
-    _text(d, (540, 1680), "Havolani bos va o'yna", f_txt, C("#9fb3d9"))
+    _text(d, (540, 1680), t[6], f_txt, C("#9fb3d9"))
     _text(d, (540, 1765), handle, font("InterDisplay-ExtraBold.otf", 74), C("#ffd34a"))
 
     out = img.resize((STORY_W, STORY_H), Image.LANCZOS)

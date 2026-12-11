@@ -6,7 +6,7 @@ import os
 import time
 from urllib.parse import quote
 
-from aiogram import Bot, Dispatcher, F, Router
+from aiogram import BaseMiddleware, Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
@@ -50,20 +50,76 @@ def is_group(chat: Chat) -> bool:
 
 
 def chat_title(chat: Chat, user: User | None) -> str:
+    """Bazaga yoziladigan nom. Shaxsiy qor odam nomi doim o'zbekcha shaklda saqlanadi
+    (ko'rsatishda texts.snow_title joriy tilga o'giradi)."""
     if is_group(chat):
         return chat.title or "Guruh"
+    return private_title(user)
+
+
+def private_title(user: User | None) -> str:
     name = (user.first_name if user else None) or "Mening"
-    return f"{name}ning qor odami"
+    return f"{name}{texts.texts_uz.PRIVATE_SUFFIX}"
+
+
+# ---------- til ----------
+LANG_CACHE: dict = {}
+
+
+async def lang_of(user_id: int, language_code: str | None = None) -> str:
+    """Foydalanuvchi tanlagan til; hali tanlamagan bo'lsa Telegram tilidan taxmin."""
+    if user_id in LANG_CACHE:
+        return LANG_CACHE[user_id]
+    lang = await db.get_lang(user_id) if db else None
+    if lang:
+        LANG_CACHE[user_id] = lang
+        return lang
+    return texts.guess(language_code)
+
+
+class LangMiddleware(BaseMiddleware):
+    """Har bir xabar/tugma uchun foydalanuvchi tilini o'rnatadi — texts.* shu tilda javob beradi."""
+    async def __call__(self, handler, event, data):
+        user = data.get("event_from_user")
+        if user is not None and not user.is_bot:
+            texts.set_lang(await lang_of(user.id, user.language_code))
+        else:
+            texts.set_lang(texts.DEFAULT)
+        return await handler(event, data)
+
+
+for _obs in (router.message, router.callback_query, router.pre_checkout_query, router.my_chat_member):
+    _obs.outer_middleware(LangMiddleware())
+
+
+def lang_keyboard(prefix: str = "lang") -> InlineKeyboardMarkup:
+    """lang:<til>  yoki  lang0:<yangimi>:<start havolasi>:<til> (birinchi /start)."""
+    sep = ":" if prefix.startswith("lang0") else ":"
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=texts.texts_uz.LANG_NAME, callback_data=f"{prefix}{sep}uz"),
+        InlineKeyboardButton(text=texts.texts_ru.LANG_NAME, callback_data=f"{prefix}{sep}ru"),
+        InlineKeyboardButton(text=texts.texts_en.LANG_NAME, callback_data=f"{prefix}{sep}en")]])
 
 
 def play_button(chat_id: int, group: bool) -> InlineKeyboardButton:
     if group:
-        return InlineKeyboardButton(text="⛄ Oʻynash", url=f"https://t.me/{BOT_USERNAME}?startapp={webapi.encode_group(chat_id)}")
-    return InlineKeyboardButton(text="⛄ Oʻynash", web_app=WebAppInfo(url=WEBAPP_URL))
+        return InlineKeyboardButton(text=texts.BTN_PLAY, url=f"https://t.me/{BOT_USERNAME}?startapp={webapi.encode_group(chat_id)}")
+    return InlineKeyboardButton(text=texts.BTN_PLAY, web_app=WebAppInfo(url=WEBAPP_URL))
 
 
 STATS_BTN = InlineKeyboardButton(text="📊 Statistika", callback_data="stats")
-STORY_BTN = InlineKeyboardButton(text=f"📲 Storyga qoʻyish · +{game.STORY_BONUS} kg", callback_data="story")
+
+
+def story_btn() -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=texts.BTN_STORY, callback_data="story")
+
+
+def donate_btn() -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=texts.BTN_DONATE, callback_data="donate")
+
+
+def webapp_btn(text: str, path: str = "") -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=f"{WEBAPP_URL}{path}"))
 
 
 def keyboard(group: bool, chat_id: int = 0) -> InlineKeyboardMarkup:
@@ -71,31 +127,32 @@ def keyboard(group: bool, chat_id: int = 0) -> InlineKeyboardMarkup:
     if WEBAPP_URL:
         rows = [[play_button(chat_id, group)]]
         if not group:
-            rows.append([STORY_BTN])
-            rows.append([InlineKeyboardButton(text="➕ Guruhga qoʻshish", url=f"https://t.me/{BOT_USERNAME}?startgroup=play")])
-            rows.append([DONATE_BTN])
+            rows.append([webapp_btn(texts.BTN_SLED, "/?open=sled")])
+            rows.append([story_btn()])
+            rows.append([InlineKeyboardButton(text=texts.BTN_ADD_GROUP, url=f"https://t.me/{BOT_USERNAME}?startgroup=play")])
+            rows.append([donate_btn()])
         if admin:
             rows.append([STATS_BTN])
         return InlineKeyboardMarkup(inline_keyboard=rows)
     rows = [
-        [InlineKeyboardButton(text="❄️ Qor qo'shish", callback_data="add")],
-        [InlineKeyboardButton(text="🏆 Reyting", callback_data="top"),
-         InlineKeyboardButton(text="❓ Qoidalar", callback_data="help")],
+        [InlineKeyboardButton(text=texts.BTN_ADD, callback_data="add")],
+        [InlineKeyboardButton(text=texts.BTN_TOP, callback_data="top"),
+         InlineKeyboardButton(text=texts.BTN_RULES, callback_data="help")],
     ]
     if group:
-        rows.append([InlineKeyboardButton(text="👤 Shaxsiy qor odam", url=f"https://t.me/{BOT_USERNAME}?start=play")])
+        rows.append([InlineKeyboardButton(text=texts.BTN_PERSONAL, url=f"https://t.me/{BOT_USERNAME}?start=play")])
     else:
-        rows.append([InlineKeyboardButton(text="🤝 Do'st taklif qilish", callback_data="invite")])
-        rows.append([STORY_BTN])
-        rows.append([InlineKeyboardButton(text="➕ Guruhga qo'shish", url=f"https://t.me/{BOT_USERNAME}?startgroup=play")])
-        rows.append([DONATE_BTN])
+        rows.append([InlineKeyboardButton(text=texts.BTN_INVITE, callback_data="invite")])
+        rows.append([story_btn()])
+        rows.append([InlineKeyboardButton(text=texts.BTN_ADD_GROUP, url=f"https://t.me/{BOT_USERNAME}?startgroup=play")])
+        rows.append([donate_btn()])
         if admin:
             rows.append([STATS_BTN])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-DONATE_BTN = InlineKeyboardButton(text="⭐ Donat qilish", callback_data="donate")
-BACK = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⬅️ Orqaga", callback_data="back")]])
+def back_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=texts.BTN_BACK, callback_data="back")]])
 
 
 async def ensure(chat: Chat, user: User | None):
@@ -109,8 +166,9 @@ async def ensure(chat: Chat, user: User | None):
 async def card_parts(chat_id: int, melted=False):
     sm = await db.snowman(chat_id)
     cnt = await db.today_contributors(chat_id, game.today())
-    png = await asyncio.to_thread(render.render_card, sm["title"], sm["kg"], cnt, melted, chat_id % 1000)
-    cap = texts.card_caption(sm["title"], sm["kg"], cnt, bool(sm["is_group"]), bool(WEBAPP_URL))
+    title = texts.snow_title(sm["title"], bool(sm["is_group"]))
+    png = await asyncio.to_thread(render.render_card, title, sm["kg"], cnt, melted, chat_id % 1000)
+    cap = texts.card_caption(title, sm["kg"], cnt, bool(sm["is_group"]), bool(WEBAPP_URL))
     return png, cap, bool(sm["is_group"])
 
 
@@ -154,8 +212,50 @@ async def cmd_start(message: Message, command: CommandObject):
     await ensure(message.chat, user)
     await db.set_notify(user.id, True)  # /start bosgan foydalanuvchiga eslatma yuborish mumkin
     arg = command.args or ""
+    if not await db.get_lang(user.id):
+        # birinchi marta: avval til tanlanadi, keyin havola (taklif, viktorina...) bo'yicha davom etamiz
+        # havola tugma ichida saqlanadi — bot qayta ishga tushsa ham taklif yo'qolmaydi
+        await message.answer(texts.texts_uz.LANG_PICK, reply_markup=lang_keyboard(f"lang0:{int(is_new)}:{arg[:40]}"))
+        return
+    await continue_start(message, user, arg, is_new)
+
+
+@router.callback_query(F.data.startswith("lang0:") | F.data.startswith("lang:"))
+async def cb_lang(cb: CallbackQuery):
+    data = cb.data
+    lang = texts.norm(data.rsplit(":", 1)[1])
+    arg, is_new = "", False
+    if data.startswith("lang0:"):
+        parts = data.split(":")            # lang0, yangimi, havola..., til
+        is_new = parts[1] == "1"
+        arg = ":".join(parts[2:-1])
+    user = cb.from_user
+    await db.upsert_user(user.id, user.first_name, user.username, game.today())
+    first = cb.data.startswith("lang0:") and not await db.get_lang(user.id)
+    await db.set_lang(user.id, lang)
+    LANG_CACHE[user.id] = lang
+    texts.set_lang(lang)
+    await cb.answer()
+    if usable(cb):
+        try:
+            await cb.message.edit_text(texts.LANG_SET)
+        except TelegramBadRequest:
+            pass
+    if first and cb.message is not None and cb.message.chat.type == ChatType.PRIVATE:
+        await continue_start(cb.message, user, arg, is_new)
+    elif cb.message is not None and cb.message.chat.type == ChatType.PRIVATE:
+        await ensure(cb.message.chat, user)
+        await send_card(cb.bot, user.id)
+
+
+@router.message(Command("til", "lang", "language", "язык"))
+async def cmd_lang(message: Message):
+    await message.answer(texts.texts_uz.LANG_PICK, reply_markup=lang_keyboard())
+
+
+async def continue_start(message: Message, user: User, arg: str, is_new: bool):
     if arg.startswith("q_"):  # do'stdan kelgan viktorina havolasi
-        await start_quiz_link(message, arg[2:], is_new)
+        await start_quiz_link(message, arg[2:], is_new, user)
         return
     if arg == "story":  # Mini App'dan: storyga qo'yish yo'riqnomasi
         await send_story_menu(message.bot, user)
@@ -169,29 +269,29 @@ async def cmd_start(message: Message, command: CommandObject):
             await message.answer(texts.story_join_welcome(res["bonus"], res["first"], res["owner_name"]))
     if is_new and arg.startswith("ref_") and arg[4:].isdigit():
         if await rewards.give_referral(message.bot, db, user.id, user.first_name, int(arg[4:]), WEBAPP_URL):
-            await message.answer(f"🎁 Do'stingiz taklifi uchun sizga +{game.WELCOME_BONUS} kg sovg'a qor!")
+            await message.answer(texts.WELCOME_GIFT)
     await send_card(message.bot, message.chat.id)
 
 
-async def start_quiz_link(message: Message, quiz_id: str, is_new: bool):
-    user = message.from_user
+async def start_quiz_link(message: Message, quiz_id: str, is_new: bool, user: User | None = None):
+    user = user or message.from_user
     quiz = await db.get_quiz(quiz_id[:16])
     if quiz is None:
-        await message.answer("😕 Bu viktorina topilmadi.")
+        await message.answer(texts.QUIZ_NOT_FOUND)
         await send_card(message.bot, message.chat.id)
         return
     if is_new:
         await rewards.give_referral(message.bot, db, user.id, user.first_name, quiz["owner_id"], WEBAPP_URL)
     own = quiz["owner_id"] == user.id
     if not WEBAPP_URL:
-        await message.answer("Viktorina faqat Mini App'da ishlaydi.")
+        await message.answer(texts.QUIZ_ONLY_APP)
         return
     if own:
-        text = "🧠 Bu sizning viktorinangiz. Kim sizni qanchalik bilishini Mini App'da ko'ring!"
-        btn = InlineKeyboardButton(text="🧠 Natijalarni koʻrish", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?open=quiz"))
+        text = texts.QUIZ_OWN
+        btn = webapp_btn(texts.BTN_QUIZ_RESULTS, "/?open=quiz")
     else:
         text = texts.quiz_invite(quiz["owner_name"], len(quiz["questions"]))
-        btn = InlineKeyboardButton(text="🧠 Viktorinani boshlash", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?quiz={quiz['id']}"))
+        btn = webapp_btn(texts.BTN_QUIZ_START, f"/?quiz={quiz['id']}")
     await message.answer(text, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[btn]]))
 
 
@@ -206,12 +306,12 @@ async def cmd_add(message: Message):
     await ensure(message.chat, message.from_user)
     res = await db.add_snow(message.chat.id, message.from_user.id, game.today())
     if res is None:
-        await message.reply(texts.already_added(game.human_wait(await db.wait_left(message.chat.id, message.from_user.id))))
+        await message.reply(texts.already_added(texts.human_wait(await db.wait_left(message.chat.id, message.from_user.id))))
         return
     await message.reply(texts.roll_toast(res))
     if res["stage_up"]:
         sm = await db.snowman(message.chat.id)
-        await message.answer(texts.stage_up(sm["title"], res["after"]))
+        await message.answer(texts.stage_up(texts.snow_title(sm["title"], bool(sm["is_group"])), res["after"]))
     await send_card(message.bot, message.chat.id)
 
 
@@ -231,9 +331,10 @@ STORY_PNG = {}
 
 
 def story_png() -> bytes:
-    if BOT_USERNAME not in STORY_PNG:
-        STORY_PNG[BOT_USERNAME] = render.render_story(BOT_USERNAME)
-    return STORY_PNG[BOT_USERNAME]
+    key = (BOT_USERNAME, texts.get_lang())
+    if key not in STORY_PNG:
+        STORY_PNG[key] = render.render_story(BOT_USERNAME)
+    return STORY_PNG[key]
 
 
 def story_link(user_id: int) -> str:
@@ -242,14 +343,14 @@ def story_link(user_id: int) -> str:
 
 async def send_story_menu(bot: Bot, user: User):
     await db.upsert_user(user.id, user.first_name, user.username, game.today())
-    await db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, game.today())
+    await db.get_snowman(user.id, private_title(user), False, game.today())
     link = story_link(user.id)
     nxt = await db.story_next(user.id, game.today())
     text = texts.story_intro(link, nxt, await db.story_joined_count(user.id), await db.story_has_pending(user.id))
     rows = []
     if WEBAPP_URL:
-        rows.append([InlineKeyboardButton(text="📲 Storyga qoʻyish", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?open=story"))])
-    rows.append([InlineKeyboardButton(text="📸 Skrinshot yuborish", callback_data="story:proof")])
+        rows.append([webapp_btn(texts.BTN_STORY_SHORT, "/?open=story")])
+    rows.append([InlineKeyboardButton(text=texts.BTN_PROOF, callback_data="story:proof")])
     png = await asyncio.to_thread(story_png)
     await bot.send_photo(user.id, BufferedInputFile(png, "story.png"))
     await bot.send_message(user.id, text, reply_markup=InlineKeyboardMarkup(inline_keyboard=rows),
@@ -334,20 +435,23 @@ async def cb_story_review(cb: CallbackQuery):
     elif res["status"] == "approved":
         note, toast = f"✅ {who} tasdiqladi: +{game.STORY_BONUS} kg berildi", "Tasdiqlandi"
         try:
-            await cb.bot.send_message(res["user_id"], texts.story_approved(res["kg"]))
+            with texts.use(await lang_of(res["user_id"])):
+                await cb.bot.send_message(res["user_id"], texts.story_approved(res["kg"]))
         except (TelegramForbiddenError, TelegramBadRequest):
             pass
     elif res["status"] == "dup":
         nxt = await db.story_next(res["user_id"], game.today())
         note, toast = "ℹ️ Bu hafta bonus allaqachon berilgan", "Bu hafta allaqachon olgan"
         try:
-            await cb.bot.send_message(res["user_id"], texts.story_wait(nxt) if nxt else texts.STORY_PROOF_RECEIVED)
+            with texts.use(await lang_of(res["user_id"])):
+                await cb.bot.send_message(res["user_id"], texts.story_wait(nxt) if nxt else texts.STORY_PROOF_RECEIVED)
         except (TelegramForbiddenError, TelegramBadRequest):
             pass
     else:
         note, toast = f"❌ {who} rad etdi", "Rad etildi"
         try:
-            await cb.bot.send_message(res["user_id"], texts.STORY_REJECTED)
+            with texts.use(await lang_of(res["user_id"])):
+                await cb.bot.send_message(res["user_id"], texts.STORY_REJECTED)
         except (TelegramForbiddenError, TelegramBadRequest):
             pass
     msg = usable(cb)
@@ -391,86 +495,101 @@ POST_TITLES = {
 DEFAULT_POST = "story"
 
 
-def post_parts(name: str = DEFAULT_POST):
+def post_parts(name: str = DEFAULT_POST, lang: str | None = None):
+    """Post rasmi, matni va tugmasi. Ruscha/inglizcha matn bo'lsa (<nomi>.ru.html, <nomi>.en.html)
+    o'sha tildagi foydalanuvchilarga shu matn ketadi, aks holda o'zbekchasi."""
     base = POSTS.get(name, POSTS[DEFAULT_POST])
-    with open(os.path.join(ANN_DIR, base + ".html"), encoding="utf-8") as f:
+    lang = texts.norm(lang or texts.get_lang())
+    path = os.path.join(ANN_DIR, f"{base}.{lang}.html")
+    if lang == "uz" or not os.path.exists(path):
+        path = os.path.join(ANN_DIR, base + ".html")
+    with open(path, encoding="utf-8") as f:
         caption = f.read().strip()
     with open(os.path.join(ANN_DIR, base + ".png"), "rb") as f:
         photo = f.read()
-    if name == "story":
-        btn = InlineKeyboardButton(text="📲 Storyga qoʻyish", web_app=WebAppInfo(url=f"{WEBAPP_URL}/?open=story")) \
-            if WEBAPP_URL else InlineKeyboardButton(text="📲 Storyga qoʻyish", callback_data="story")
-        return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[btn]])
-    if name == "instagram":
-        return photo, caption, ig_keyboard()
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Oʻynash", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
-        if WEBAPP_URL else None
-    return photo, caption, kb
+    with texts.use(lang):
+        if name == "story":
+            btn = webapp_btn(texts.BTN_STORY_SHORT, "/?open=story") if WEBAPP_URL else \
+                InlineKeyboardButton(text=texts.BTN_STORY_SHORT, callback_data="story")
+            return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[btn]])
+        if name == "instagram":
+            return photo, caption, ig_keyboard()
+        kb = InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_PLAY)]]) if WEBAPP_URL else None
+        return photo, caption, kb
 
 
 # ---------- Instagram'ga obuna bonusi ----------
 def ig_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="📸 Instagram'ga obuna boʻlish", url=game.IG_URL)],
-        [InlineKeyboardButton(text=f"🎁 Obuna boʻldim · +{game.IG_BONUS} kg olish", callback_data="ig")]])
+        [InlineKeyboardButton(text=texts.BTN_IG_FOLLOW, url=game.IG_URL)],
+        [InlineKeyboardButton(text=texts.BTN_IG_CLAIM, callback_data="ig")]])
 
 
 @router.message(Command("instagram"))
 async def cmd_instagram(message: Message):
     if is_group(message.chat):
         return
-    await message.answer(f"📸 Instagram sahifamizga obuna boʻling va <b>+{game.IG_BONUS} kg</b> bonus oling!\n\n"
-                         "1️⃣ Pastdagi tugma orqali sahifani oching va obuna boʻling\n"
-                         "2️⃣ Qaytib «Obuna boʻldim» tugmasini bosing", reply_markup=ig_keyboard())
+    await message.answer(texts.IG_TEXT, reply_markup=ig_keyboard())
 
 
 @router.callback_query(F.data == "ig")
 async def cb_ig(cb: CallbackQuery):
     user = cb.from_user
     await db.upsert_user(user.id, user.first_name, user.username, game.today())
-    await db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, game.today())
+    await db.get_snowman(user.id, private_title(user), False, game.today())
     res = await db.ig_claim(user.id, game.today())
     if res == "already":
-        await cb.answer("Bu bonusni allaqachon olgansiz 🙂", show_alert=True)
+        await cb.answer(texts.IG_ALREADY, show_alert=True)
         return
     if res == "nosnow":
-        await cb.answer("Avval botda /start bosing.", show_alert=True)
+        await cb.answer(texts.NEED_START, show_alert=True)
         return
-    await cb.answer(f"🎉 +{game.IG_BONUS} kg qoʻshildi!", show_alert=True)
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Qor odamimni koʻrish", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
-        if WEBAPP_URL else None
+    await cb.answer(texts.IG_TOAST, show_alert=True)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_SEE_MINE)]]) if WEBAPP_URL else None
     try:
-        await cb.bot.send_message(user.id, f"🎉 Instagram'ga obuna boʻlganingiz uchun rahmat!\n"
-                                           f"Qor odamingizga <b>+{game.IG_BONUS} kg</b> qoʻshildi. Endi u <b>{res} kg</b> ⛄",
-                                  reply_markup=kb)
+        await cb.bot.send_message(user.id, texts.ig_thanks(res), reply_markup=kb)
     except (TelegramForbiddenError, TelegramBadRequest):
         pass
 
 
 # ---------- Telegram Stars donat ----------
 def donate_keyboard():
-    a = game.DONATE_AMOUNTS
-    rows = [[InlineKeyboardButton(text=f"{x} ⭐", callback_data=f"don:{x}") for x in a[i:i + 3]] for i in range(0, len(a), 3)]
+    btns = [InlineKeyboardButton(text=f"{x} ⭐", callback_data=f"don:{x}") for x in game.DONATE_AMOUNTS]
+    btns.append(InlineKeyboardButton(text=texts.BTN_DONATE_CUSTOM, callback_data="don:custom"))
+    rows = [btns[i:i + 4] for i in range(0, len(btns), 4)]
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+DONATE_WAIT: dict = {}   # user_id -> vaqt: "Boshqa summa" bosildi, raqam kutilmoqda
+DONATE_WAIT_SEC = 600
+
+
+def parse_stars(text: str) -> int | None:
+    t = (text or "").strip().replace(" ", "").replace("⭐", "")
+    if not t.isdigit():
+        return None
+    n = int(t)
+    return n if game.DONATE_MIN <= n <= game.DONATE_MAX else None
 
 
 async def send_donate_invoice(bot: Bot, chat_id: int, stars: int):
     await bot.send_invoice(chat_id, title=texts.DONATE_TITLE, description=texts.donate_desc(stars),
                            payload=f"donate:{stars}", currency="XTR", provider_token="",
-                           prices=[LabeledPrice(label=f"{stars} ⭐ donat", amount=stars)])
+                           prices=[LabeledPrice(label=texts.donate_label(stars), amount=stars)])
 
 
 @router.message(Command("donat", "donate"))
 async def cmd_donate(message: Message, command: CommandObject):
     if is_group(message.chat):
-        await message.reply("⭐ Donat qilish uchun botga shaxsiyda yozing: /donat")
+        await message.reply(texts.DONATE_GROUP)
         return
     arg = (command.args or "").strip()
     if arg:
-        if not arg.isdigit() or not game.DONATE_MIN <= int(arg) <= game.DONATE_MAX:
-            await message.answer(f"Summani {game.DONATE_MIN} dan {game.DONATE_MAX} gacha ⭐ qilib yozing. Masalan: <code>/donat 77</code>")
+        stars = parse_stars(arg)
+        if stars is None:
+            await message.answer(texts.donate_bad_amount())
             return
-        await send_donate_invoice(message.bot, message.chat.id, int(arg))
+        await send_donate_invoice(message.bot, message.chat.id, stars)
         return
     await message.answer(texts.DONATE, reply_markup=donate_keyboard())
 
@@ -479,6 +598,28 @@ async def cmd_donate(message: Message, command: CommandObject):
 async def cb_donate_menu(cb: CallbackQuery):
     await cb.answer()
     await cb.bot.send_message(cb.from_user.id, texts.DONATE, reply_markup=donate_keyboard())
+
+
+@router.callback_query(F.data == "don:custom")
+async def cb_donate_custom(cb: CallbackQuery):
+    DONATE_WAIT[cb.from_user.id] = time.time()
+    await cb.answer()
+    await cb.bot.send_message(cb.from_user.id, texts.DONATE_ASK)
+
+
+def _waiting_donate(message: Message) -> bool:
+    ts = DONATE_WAIT.get(message.from_user.id) if message.from_user else None
+    return bool(ts and time.time() - ts < DONATE_WAIT_SEC and message.text and not message.text.startswith("/"))
+
+
+@router.message(F.chat.type == ChatType.PRIVATE, F.text, _waiting_donate)
+async def on_donate_amount(message: Message):
+    stars = parse_stars(message.text)
+    if stars is None:
+        await message.answer(texts.donate_bad_amount())
+        return
+    DONATE_WAIT.pop(message.from_user.id, None)
+    await send_donate_invoice(message.bot, message.chat.id, stars)
 
 
 @router.callback_query(F.data.startswith("don:"))
@@ -498,7 +639,7 @@ async def cb_donate(cb: CallbackQuery):
 @router.pre_checkout_query()
 async def on_pre_checkout(q: PreCheckoutQuery):
     ok = q.currency == "XTR" and (q.invoice_payload or "").startswith("donate:")
-    await q.answer(ok=ok, error_message=None if ok else "Bu toʻlov eskirgan. /donat ni qayta bosing.")
+    await q.answer(ok=ok, error_message=None if ok else texts.PRECHECKOUT_ERR)
 
 
 @router.message(F.successful_payment)
@@ -507,16 +648,17 @@ async def on_paid(message: Message):
     user = message.from_user
     stars = p.total_amount
     await db.upsert_user(user.id, user.first_name, user.username, game.today())
-    await db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, game.today())
+    await db.get_snowman(user.id, private_title(user), False, game.today())
     kg = await db.add_donation(p.telegram_payment_charge_id, user.id, stars, game.today(), time.time())
     if kg is None:
         return  # bu to'lov allaqachon hisoblangan
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Qor odamimni koʻrish", web_app=WebAppInfo(url=WEBAPP_URL))]]) \
-        if WEBAPP_URL else None
-    await message.answer(texts.donate_thanks(user.first_name or "doʻstim", stars, kg), reply_markup=kb)
+    DONATE_WAIT.pop(user.id, None)
+    kb = InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_SEE_MINE)]]) if WEBAPP_URL else None
+    await message.answer(texts.donate_thanks(user.first_name or texts.FRIEND, stars, kg), reply_markup=kb)
     for aid in admin_ids():
         try:
-            await message.bot.send_message(aid, texts.donate_admin(user, stars, p.telegram_payment_charge_id))
+            with texts.use("uz"):
+                await message.bot.send_message(aid, texts.donate_admin(user, stars, p.telegram_payment_charge_id))
         except (TelegramForbiddenError, TelegramBadRequest):
             pass
 
@@ -555,7 +697,7 @@ async def cmd_refund(message: Message, command: CommandObject):
 
 @router.message(Command("id"))
 async def cmd_id(message: Message):
-    await message.answer(f"🆔 Sizning Telegram ID: <code>{message.from_user.id}</code>")
+    await message.answer(texts.my_id(message.from_user.id))
 
 
 # ---------- admin statistikasi (📊 tugma va /stat) ----------
@@ -567,7 +709,8 @@ STATS_KB = InlineKeyboardMarkup(inline_keyboard=[
 async def stats_text() -> str:
     from datetime import datetime
     now = datetime.now(game.TZ).strftime("%d.%m.%Y %H:%M")
-    return texts.admin_stats(await db.stats(game.today()), now)
+    with texts.use("uz"):
+        return texts.admin_stats(await db.stats(game.today()), now)
 
 
 @router.message(Command("stat", "statistika"))
@@ -738,9 +881,12 @@ async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
     """Postni barcha foydalanuvchilarga yuboradi (sekundiga ~20 ta, Telegram cheklovi ichida)."""
     stats = {"ok": 0, "blocked": 0, "failed": 0}
     try:
-        photo, caption, kb = post_parts(name)
+        parts = {lg: post_parts(name, lg) for lg in texts.LANGS}
+        photo = parts["uz"][0]
+        langs = await db.user_langs()
         file_id = None
         for uid in await db.all_user_ids():
+            _, caption, kb = parts[texts.norm(langs.get(uid))]
             for _ in range(3):
                 try:
                     media = file_id or BufferedInputFile(photo, "post.png")
@@ -795,7 +941,7 @@ async def on_added(event: ChatMemberUpdated):
         return
     await db.get_snowman(event.chat.id, event.chat.title or "Guruh", True, game.today())
     await db.set_active(event.chat.id, True)
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⛄ Qor odamni ko'rsatish", callback_data="back")]])
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=texts.BTN_SHOW_SNOWMAN, callback_data="back")]])
     try:
         await event.bot.send_message(event.chat.id, texts.welcome_group(), reply_markup=kb)
     except (TelegramForbiddenError, TelegramBadRequest) as e:
@@ -817,13 +963,13 @@ async def cb_add(cb: CallbackQuery):
     await ensure(chat, cb.from_user)
     res = await db.add_snow(chat.id, cb.from_user.id, game.today())
     if res is None:
-        await cb.answer(texts.already_added(game.human_wait(await db.wait_left(chat.id, cb.from_user.id))), show_alert=True)
+        await cb.answer(texts.already_added(texts.human_wait(await db.wait_left(chat.id, cb.from_user.id))), show_alert=True)
         return
     await cb.answer(texts.roll_toast(res), show_alert=res["roll"].kind != "oddiy")
     await refresh_card(cb)
     if res["stage_up"]:
         sm = await db.snowman(chat.id)
-        await cb.bot.send_message(chat.id, texts.stage_up(sm["title"], res["after"]))
+        await cb.bot.send_message(chat.id, texts.stage_up(texts.snow_title(sm["title"], bool(sm["is_group"])), res["after"]))
 
 
 @router.callback_query(F.data == "bonus")
@@ -831,7 +977,7 @@ async def cb_bonus(cb: CallbackQuery):
     """Taklif xabaridagi «Qor qo'shish»: qo'shimcha imkoniyat bilan shaxsiy qor odamga qor qo'shadi."""
     user = cb.from_user
     await db.upsert_user(user.id, user.first_name, user.username, game.today())
-    await db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, game.today())
+    await db.get_snowman(user.id, private_title(user), False, game.today())
     res = await db.use_bonus(user.id, user.id)
     if res is None:
         await cb.answer(texts.NO_CHANCES, show_alert=True)
@@ -846,7 +992,7 @@ async def cb_bonus(cb: CallbackQuery):
         except TelegramBadRequest:
             await cb.message.answer(texts.bonus_used(res), reply_markup=kb)
     if res["stage_up"]:
-        await cb.bot.send_message(user.id, texts.stage_up(f"{user.first_name}ning qor odami", res["after"]))
+        await cb.bot.send_message(user.id, texts.stage_up(texts.snow_title(private_title(user), False), res["after"]))
 
 
 async def top_text(chat_id: int, group: bool) -> str:
@@ -864,7 +1010,7 @@ async def show_text_on_card(cb: CallbackQuery, text: str):
         return
     try:
         if cb.message.photo:
-            await cb.message.edit_caption(caption=text, reply_markup=BACK)
+            await cb.message.edit_caption(caption=text, reply_markup=back_kb())
         else:
             await cb.message.answer(text)
     except TelegramBadRequest:
@@ -896,7 +1042,7 @@ async def cb_back(cb: CallbackQuery):
 async def cb_invite(cb: CallbackQuery):
     link = f"https://t.me/{BOT_USERNAME}?start=ref_{cb.from_user.id}"
     share = f"https://t.me/share/url?url={quote(link)}&text={quote(texts.SHARE_TEXT)}"
-    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="📤 Do'stlarga yuborish", url=share)]])
+    kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=texts.BTN_SHARE, url=share)]])
     await cb.bot.send_message(cb.message.chat.id if cb.message else cb.from_user.id,
                               texts.invite(link, await db.referral_count(cb.from_user.id)), reply_markup=kb,
                               disable_web_page_preview=True)
@@ -910,10 +1056,11 @@ async def melt_once(bot: Bot, day=None):
         if not m["active"]:
             continue
         try:
-            btn = play_button(m["chat_id"], m["is_group"]) if WEBAPP_URL else \
-                InlineKeyboardButton(text="❄️ Qor qo'shish", callback_data="add")
-            await bot.send_message(m["chat_id"], texts.melt_notice(m["lost"], m["kg"], m["is_group"]),
-                                   reply_markup=InlineKeyboardMarkup(inline_keyboard=[[btn]]))
+            with texts.use("uz" if m["is_group"] else await lang_of(m["chat_id"])):
+                btn = play_button(m["chat_id"], m["is_group"]) if WEBAPP_URL else \
+                    InlineKeyboardButton(text=texts.BTN_ADD, callback_data="add")
+                await bot.send_message(m["chat_id"], texts.melt_notice(m["lost"], m["kg"], m["is_group"]),
+                                       reply_markup=InlineKeyboardMarkup(inline_keyboard=[[btn]]))
             sent += 1
         except (TelegramForbiddenError, TelegramBadRequest):
             await db.set_active(m["chat_id"], False)
@@ -944,14 +1091,15 @@ async def remind_once(bot: Bot, now=None) -> int:
         by_user.setdefault(r["user_id"], []).append(r)
     sent = 0
     for user_id, items in by_user.items():
+        texts.set_lang(await lang_of(user_id))
         kb_rows = []
         if WEBAPP_URL:
-            kb_rows.append([InlineKeyboardButton(text="❄️ Qor qoʻshish", web_app=WebAppInfo(url=WEBAPP_URL))])
+            kb_rows.append([webapp_btn(texts.BTN_ADD)])
             for r in items:
                 if r["is_group"]:
                     kb_rows.append([InlineKeyboardButton(text=f"👥 {r['title'][:28]}",
                                                          url=f"https://t.me/{BOT_USERNAME}?startapp={webapi.encode_group(r['chat_id'])}")])
-        kb_rows.append([InlineKeyboardButton(text="🔕 Eslatmani oʻchirish", callback_data="notify_off")])
+        kb_rows.append([InlineKeyboardButton(text=texts.BTN_NOTIFY_OFF, callback_data="notify_off")])
         try:
             await bot.send_message(user_id, texts.reminder([(r["title"], bool(r["is_group"])) for r in items]),
                                    reply_markup=InlineKeyboardMarkup(inline_keyboard=kb_rows))
@@ -978,20 +1126,14 @@ async def remind_loop(bot: Bot, every: int = 60):
 
 
 async def setup_commands(bot: Bot):
-    private = [BotCommand(command="start", description="O'yinni boshlash"),
-               BotCommand(command="qor", description="Qor qo'shish"),
-               BotCommand(command="reyting", description="Reyting"),
-               BotCommand(command="yordam", description="Qoidalar"),
-               BotCommand(command="eslatma", description="Eslatmalarni yoqish"),
-               BotCommand(command="story", description="Storyga qo'yib +30 kg olish"),
-               BotCommand(command="donat", description="⭐ Stars bilan qo'llab-quvvatlash"),
-               BotCommand(command="paysupport", description="To'lovlar bo'yicha yordam")]
-    group = [BotCommand(command="qorodam", description="Guruh qor odamini ko'rsatish"),
-             BotCommand(command="qor", description="Qor qo'shish"),
-             BotCommand(command="reyting", description="Eng faol qorchilar"),
-             BotCommand(command="yordam", description="Qoidalar")]
-    await bot.set_my_commands(private, BotCommandScopeAllPrivateChats())
-    await bot.set_my_commands(group, BotCommandScopeAllGroupChats())
+    def cmds(pairs):
+        return [BotCommand(command=c, description=d) for c, d in pairs]
+
+    for lg, code in (("uz", None), ("ru", "ru"), ("en", "en")):
+        m = texts._MODULES[lg]
+        await bot.set_my_commands(cmds(m.COMMANDS_PRIVATE), BotCommandScopeAllPrivateChats(), language_code=code)
+        await bot.set_my_commands(cmds(m.COMMANDS_GROUP), BotCommandScopeAllGroupChats(), language_code=code)
+    private = cmds(texts.texts_uz.COMMANDS_PRIVATE)
     admin = private + [BotCommand(command="stat", description="📊 Statistika (admin)"),
                        BotCommand(command="ruxsat", description="👥 Reytingdan yozish ruxsati (admin)"),
                        BotCommand(command="post", description="📣 Hammaga post (admin)")]
@@ -1064,9 +1206,10 @@ async def main():
     dp = Dispatcher()
     dp.include_router(router)
     api = webapi.Api(bot, db, token, lambda: BOT_USERNAME, lambda: WEBAPP_URL, admin_ids)
+    api.on_lang = LANG_CACHE.__setitem__
     app = webapi.make_app(api)
     if WEBAPP_URL:
-        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="⛄ Oʻynash", web_app=WebAppInfo(url=WEBAPP_URL)))
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="⛄ Oʻynash / Play", web_app=WebAppInfo(url=WEBAPP_URL)))
         print("\n" + "=" * 64 + f"\n  MINI APP MANZILI:  {WEBAPP_URL}\n"
               "  Guruhda ishlashi uchun shu manzilni BotFather'ga qo'ying:\n"
               "  /mybots -> bot -> Bot Settings -> Configure Mini App -> URL\n" + "=" * 64 + "\n", flush=True)

@@ -1,392 +1,73 @@
-"""Bot matnlari. Matnni o'zgartirmoqchi bo'lsangiz, faqat shu faylni tahrirlang."""
-import html
-
-import game
-
-
-def esc(s: str) -> str:
-    return html.escape(s or "", quote=False)
-
-
-def card_caption(title: str, kg: int, today_count: int, is_group: bool, miniapp: bool = False) -> str:
-    nxt = game.next_stage(kg)
-    lines = [f"⛄ <b>{esc(title)}</b>", f"❄️ <b>{kg} kg</b> · {game.stage_name(kg)}"]
-    if nxt:
-        lines.append(f"🎯 Keyingi bosqich — <b>{nxt[0]}</b>: yana {nxt[1]} kg")
-    else:
-        lines.append("👑 Eng yuqori bosqichga yetdingiz!")
-    lines.append("")
-    if miniapp:
-        if is_group:
-            lines.append(f"👥 Bugun qor qo'shganlar: <b>{today_count}</b> kishi")
-        lines.append("👇 «⛄ Oʻynash» tugmasini bosing va har 2 soatda qor qoʻshing!")
-        return "\n".join(lines)
-    if is_group:
-        lines.append(f"👥 Bugun qor qo'shganlar: <b>{today_count}</b> kishi")
-        lines.append("Har bir a'zo har 2 soatda qor qo'sha oladi. Birga yasang!")
-    else:
-        lines.append("Har 2 soatda qor qo'shing. Bir kun o'tkazib yuborsangiz, qor odam eriydi ☀️")
-    return "\n".join(lines)
-
-
-RULES = (
-    "❓ <b>Qanday o'ynaladi?</b>\n\n"
-    "❄️ Har <b>2 soatda</b> «Qor qo'shish» tugmasini bosing — 3 dan 10 kg gacha qor tushadi. Vaqt kelganda bot eslatadi.\n"
-    "✨ 10% ehtimol bilan <b>oltin qor</b> tushadi — ikki baravar ko'p!\n"
-    "🎁 3% ehtimol bilan <b>Qorbobo sovg'asi</b>: +25 kg.\n"
-    "🔥 Har kuni ketma-ket o'ynasangiz, kunning birinchi qoriga +1 kg bonus (5 kg gacha).\n"
-    "☀️ Bir kun davomida hech kim qor qo'shmasa, qor odam 10% eriydi.\n\n"
-    "🏔 <b>Bosqichlar:</b>\n"
-    + "\n".join(f"• {name} — {limit} kg" for limit, name in game.STAGES) +
-    "\n\n👥 <b>Guruhda</b> hamma bitta qor odamni birga yasaydi.\n"
-    "👤 <b>Shaxsiy chatda</b> o'z qor odamingiz bo'ladi.\n"
-    f"🤝 Do'st taklif qilsangiz, +{game.REFERRAL_BONUS} kg va 1 ta qo'shimcha qor qo'shish imkoniyati olasiz.\n"
-    "🧠 O'zingiz haqingizda 5, 10 yoki 15 savollik viktorina tuzing. Do'stingiz 80% ini topsa (4/5, 8/10, 12/15), "
-    "unga 1 ta qo'shimcha imkoniyat beriladi."
-)
-
-
-def roll_toast(res: dict) -> str:
-    roll = res["roll"]
-    if roll.kind == "sovga":
-        head = f"🎁 Qorbobo sovg'asi! +{roll.total} kg"
-    elif roll.kind == "oltin":
-        head = f"✨ Oltin qor! +{roll.total} kg"
-    else:
-        head = f"❄️ +{roll.total} kg qor qo'shildi!"
-    if roll.streak_bonus:
-        head += f"\n🔥 {res['streak']} kun ketma-ket (+{roll.streak_bonus} kg bonus)"
-    return head
-
-
-def stage_up(name: str, kg: int) -> str:
-    return f"🎉 <b>{esc(name)}</b> yangi bosqichga chiqdi: <b>{game.stage_name(kg)}</b>!"
-
-
-def already_added(wait: str) -> str:
-    return f"Qor qo'shdingiz ✅\nKeyingisi {wait}dan keyin. Vaqt kelganda eslatib qo'yaman! ⏰"
-
-
-def melt_notice(lost: int, kg: int, is_group: bool) -> str:
-    who = "Kecha hech kim qor qo'shmadi" if is_group else "Kecha qor qo'shmadingiz"
-    return (f"☀️ {who} — qor odam <b>{lost} kg</b> eridi!\n"
-            f"Hozir: <b>{kg} kg</b>. Tezroq qor qo'shing ❄️")
-
-
-def group_top(rows, place: int) -> str:
-    if not rows:
-        return "🏆 <b>Reyting</b>\n\nHali hech kim qor qo'shmadi. Birinchi bo'ling! ❄️"
-    medals = ["🥇", "🥈", "🥉"]
-    lines = ["🏆 <b>Eng faol qorchilar</b>\n"]
-    for i, r in enumerate(rows):
-        mark = medals[i] if i < 3 else f"{i + 1}."
-        streak = f" 🔥{r['streak']}" if r["streak"] >= 2 else ""
-        lines.append(f"{mark} {esc(r['first_name'] or 'Oʻyinchi')} — <b>{r['total']} kg</b>{streak}")
-    lines.append(f"\n🌍 Guruhingiz qor odami umumiy reytingda <b>{place}-o'rinda</b>")
-    return "\n".join(lines)
+"""Bot matnlari — uch tilda: texts_uz.py (asosiy), texts_ru.py, texts_en.py.
 
+Kod hamma joyda `texts.NOMI` deb murojaat qiladi; qaysi til ekanini joriy so'rov
+(foydalanuvchi tanlagan til) belgilaydi. Ruscha yoki inglizcha faylda biror matn
+bo'lmasa, o'zbekchasi olinadi.
+"""
+import contextvars
+from contextlib import contextmanager
 
-def global_top(rows, place: int, my_kg: int) -> str:
-    medals = ["🥇", "🥈", "🥉"]
-    lines = ["🌍 <b>Eng katta qor odamlar</b>\n"]
-    for i, r in enumerate(rows):
-        mark = medals[i] if i < 3 else f"{i + 1}."
-        icon = "👥" if r["is_group"] else "👤"
-        lines.append(f"{mark} {icon} {esc(r['title'])} — <b>{r['kg']} kg</b>")
-    if not rows:
-        lines.append("Hali bo'sh. Birinchi bo'ling!")
-    lines.append(f"\n📍 Sizning qor odamingiz: <b>{place}-o'rin</b> ({my_kg} kg)")
-    return "\n".join(lines)
-
-
-def invite(link: str, count: int) -> str:
-    return (f"🤝 <b>Do'stlaringizni taklif qiling!</b>\n\n"
-            f"Har bir yangi do'st uchun sizga <b>+{game.REFERRAL_BONUS} kg</b> va 1 ta qo'shimcha qor qo'shish, do'stingizga esa "
-            f"<b>+{game.WELCOME_BONUS} kg</b> sovg'a qor beriladi.\n\n"
-            f"Sizning havolangiz:\n{link}\n\n"
-            f"👥 Taklif qilganlaringiz: <b>{count}</b> kishi")
+import texts_en
+import texts_ru
+import texts_uz
 
+LANGS = ("uz", "ru", "en")
+DEFAULT = "uz"
+_MODULES = {"uz": texts_uz, "ru": texts_ru, "en": texts_en}
+_cur = contextvars.ContextVar("qorodam_lang", default=DEFAULT)
 
-def referral_reward(name: str, kg: int, chances: int) -> str:
-    return (f"🎉 <b>{esc(name)}</b> sizning havolangiz orqali o'yinga qo'shildi!\n\n"
-            f"🎁 Sovg'angiz: <b>+{game.REFERRAL_BONUS} kg</b> qor va <b>1 ta qo'shimcha qor qo'shish</b> imkoniyati.\n"
-            f"❄️ Qor odamingiz: {kg} kg · Imkoniyatlar: {chances} ta\n\n"
-            "👇 Tugmani bosing va qorni hoziroq qo'shing!")
-
-
-def bonus_used(res: dict) -> str:
-    r = res["roll"]
-    kind = {"sovga": "🎁 Qorbobo sovg'asi!", "oltin": "✨ Oltin qor!"}.get(r.kind, "❄️ Qor qo'shildi!")
-    left = f"\nYana {res['left']} ta imkoniyatingiz bor." if res["left"] else ""
-    return f"{kind} <b>+{r.total} kg</b>\nQor odamingiz: <b>{res['after']} kg</b> · {game.stage_name(res['after'])}{left}"
-
-
-NO_CHANCES = "Qo'shimcha imkoniyat qolmagan. Do'st taklif qiling yoki do'stingiz viktorinasida 4/5 toping! 🧠"
-
-
-def quiz_result_notice(name: str, score: int, total: int) -> str:
-    if score == total:
-        mood = "Sizni juda yaxshi biladi! 🏆"
-    elif score >= game.quiz_reward_needed(total):
-        mood = "Yaxshi biladi! 👏"
-    elif score * 5 >= total * 2:
-        mood = "Unchalik emas 🤔"
-    else:
-        mood = "Umuman bilmas ekan 😅"
-    return f"🧠 <b>{esc(name)}</b> viktorinangizga javob berdi: <b>{score}/{total}</b>\n{mood}"
-
-
-def welcome_group() -> str:
-    return ("Salom! ⛄ Endi bu guruhda hamma birga <b>qor odam</b> yasaydi.\n"
-            "Har bir a'zo kuniga 1 marta «Qor qo'shish» tugmasini bossin. Kim eng ko'p qo'shsa — reytingda birinchi!")
-
-
-SHARE_TEXT = "Men Telegramda qor odam yasayapman ⛄ Qo'shil, birga kattalashtiramiz!"
-
-
-def quiz_invite(owner: str, size: int = 5) -> str:
-    return (f"🧠 <b>{esc(owner)}</b> sizga viktorina yubordi: <b>«Meni qanchalik bilasan?»</b>\n\n"
-            f"{size} ta savol. Kamida {game.quiz_reward_needed(size)} tasini topsangiz, sovg'a: 🎁 +1 qor qo'shish imkoniyati!\n\n"
-            "👇 Boshlash uchun tugmani bosing")
-
-
-def reminder(items: list) -> str:
-    """items: [(sarlavha, guruhmi)] — vaqti kelgan qor odamlar."""
-    if len(items) == 1:
-        title, grp = items[0]
-        where = f"«{esc(title)}» guruhida" if grp else "Qor odamingizga"
-        return f"⏰ Qor qo'shish vaqti keldi!\n❄️ {where} yana qor qo'shing — qor odam o'ssin! ⛄"
-    lines = "\n".join(f"• {'👥 ' + esc(t) if g else '👤 Shaxsiy qor odam'}" for t, g in items)
-    return f"⏰ Qor qo'shish vaqti keldi!\n\n{lines}"
-
-
-NOTIFY_OFF = "🔕 Eslatmalar o'chirildi. Qayta yoqish uchun /eslatma yozing."
-NOTIFY_ON = "🔔 Eslatmalar yoqildi. Qor qo'shish vaqti kelganda xabar beraman!"
-
-
-# ---------- admin statistikasi ----------
-def _pct(a: int, b: int) -> str:
-    return f"{round(a * 100 / b)}%" if b else "0%"
-
-
-def _bar(n: int, mx: int, width: int = 10) -> str:
-    if mx <= 0:
-        return "▫️"
-    k = round(n * width / mx)
-    return "▇" * k if k else "▏"
-
-
-def admin_stats(st: dict, now: str) -> str:
-    ev = st["events"]
-
-    def e(kind):
-        return ev.get(kind, (0, 0))
-
-    u = st["users"]
-    lines = [
-        "📊 <b>Statistika</b>",
-        f"🕒 {now}",
-        "",
-        "👤 <b>Foydalanuvchilar</b>",
-        f"• Jami: <b>{u}</b>",
-        f"• Botni ishlatayotganlar: <b>{st['alive']}</b> ({_pct(st['alive'], u)})",
-        f"• Botni bloklaganlar: <b>{st['blocked']}</b> ({_pct(st['blocked'], u)})",
-        "",
-        "🟢 <b>Faollik</b>",
-        f"• Bugun kirganlar: <b>{st['seen_today']}</b>",
-        f"• 7 kunda kirganlar: <b>{st['seen_7']}</b>",
-        f"• 30 kunda kirganlar: <b>{st['seen_30']}</b>",
-        f"• Bugun qor qo'shganlar: <b>{st['players_today']}</b>",
-        f"• 7 kunda qor qo'shganlar: <b>{st['players_7']}</b>",
-        f"• Eslatmani o'chirganlar: <b>{st['notify_off']}</b>",
-        "",
-        "📥 <b>Kirdi / chiqdi</b> (bugun · 7 kun)",
-        f"• Yangi foydalanuvchi: <b>+{st['new_today']}</b> · <b>+{st['new_7']}</b>  (30 kun: +{st['new_30']})",
-        f"• Botni bloklagan: <b>−{e('user_block')[0]}</b> · <b>−{e('user_block')[1]}</b>",
-        f"• Qaytib kelgan: <b>+{e('user_return')[0]}</b> · <b>+{e('user_return')[1]}</b>",
-        f"• Guruhga qo'shildi: <b>+{e('group_add')[0]}</b> · <b>+{e('group_add')[1]}</b>",
-        f"• Guruhdan chiqarildi: <b>−{e('group_remove')[0]}</b> · <b>−{e('group_remove')[1]}</b>",
-        "",
-        "👥 <b>Guruhlar</b>",
-        f"• Jami: <b>{st['groups']}</b>, faol: <b>{st['groups_active']}</b>, chiqarilgan: <b>{st['groups'] - st['groups_active']}</b>",
-        "",
-        "❄️ <b>Qor</b>",
-        f"• Bugun: <b>{st['adds_today']}</b> marta, <b>{st['kg_today']} kg</b>",
-        f"• Jami qo'shilgan: <b>{st['adds_total']}</b> marta, <b>{st['kg_added_all']} kg</b>",
-        f"• Hozir barcha qor odamlarda: <b>{st['kg_now']} kg</b>",
-    ]
-    if st["biggest"]:
-        b = st["biggest"]
-        lines.append(f"• Eng kattasi: {'👥' if b['is_group'] else '👤'} {esc(b['title'])} — <b>{b['kg']} kg</b>")
-    lines += ["", "🤝 <b>Takliflar</b>", f"• Taklif orqali kelganlar: <b>{st['referrals']}</b>"]
-    if st["top_referrer"]:
-        r = st["top_referrer"]
-        lines.append(f"• Eng ko'p taklif qilgan: {esc(r['first_name'] or 'Oʻyinchi')} — <b>{r['c']}</b> kishi")
-    lines += ["", "📲 <b>Story</b>",
-              f"• 7 kunda bonus olganlar: <b>{st['story_rewards_7']}</b> (havola orqali avtomatik: {st['story_link_7']})",
-              f"• Tekshiruv kutayotgan skrinshotlar: <b>{st['story_pending']}</b>",
-              f"• Storydan kelganlar: 7 kunda <b>{st['story_joins_7']}</b>, jami <b>{st['story_joins_all']}</b>"]
-    lines += ["", "⭐ <b>Donatlar</b>",
-              f"• Jami: <b>{st['don_stars']} ⭐</b> ({st['don_count']} ta, {st['don_users']} kishi)",
-              f"• 7 kunda: <b>{st['don_stars_7']} ⭐</b>",
-              f"📸 Instagram bonusini olganlar: <b>{st['ig_bonus']}</b>"]
-    lines += ["", "🧠 <b>Viktorina</b>", f"• Tuzilgan: <b>{st['quizzes']}</b> · yechilgan: <b>{st['attempts']}</b>",
-              "", f"👮 Reytingdan yozish ruxsati berilganlar: <b>{st['staff']}</b>"]
-    lines += ["", "🏔 <b>Bosqichlar</b> (faol qor odamlar)"]
-    for (limit, name), n in zip(game.STAGES, st["stages"]):
-        lines.append(f"• {name}: <b>{n}</b>")
-    mx = max([d["new"] for d in st["days"]] + [d["players"] for d in st["days"]] + [0])
-    lines += ["", "📅 <b>Oxirgi 7 kun</b> (yangi / qor qo'shgan)"]
-    for d in st["days"]:
-        lines.append(f"<code>{d['day'][5:]}</code> {_bar(d['players'], mx)} +{d['new']} / {d['players']}")
-    return "\n".join(lines)
-
-
-# ---------- ruxsatlar (reytingdan o'yinchilarga yozish) ----------
-def _who(r) -> str:
-    name = esc(r["first_name"] or "Oʻyinchi")
-    tag = f" @{esc(r['username'])}" if r["username"] else ""
-    return f'<a href="tg://user?id={r["user_id"]}">{name}</a>{tag} · <code>{r["user_id"]}</code>'
-
-
-def staff_list(rows) -> str:
-    lines = ["👥 <b>Ruxsat berilganlar</b>",
-             "Ular Mini App reytingida o'yinchini bosib, uning lichkasiga o'ta oladi.", ""]
-    if rows:
-        lines += [f"{i}. {_who(r)}" for i, r in enumerate(rows, 1)]
-    else:
-        lines.append("Hozircha hech kim yo'q.")
-    lines += ["", "➕ Qo'shish: <code>/ruxsat @username</code> yoki <code>/ruxsat 123456789</code>",
-              "➖ Olib tashlash: pastdagi tugma yoki <code>/ruxsat_ol @username</code>",
-              "", "<i>Admin (.env dagi ADMIN_IDS) ga ruxsat doim bor.</i>"]
-    return "\n".join(lines)
-
-
-STAFF_NOT_FOUND = ("Bunday foydalanuvchi topilmadi 🤷\n"
-                   "U avval botga /start bosgan bo'lishi kerak. @username yoki Telegram ID ni yozing.")
-
-
-def staff_added(r) -> str:
-    return f"✅ {_who(r)} ga ruxsat berildi."
-
-
-def staff_removed(r) -> str:
-    return f"➖ {_who(r)} dan ruxsat olib tashlandi."
-
-
-STAFF_GRANTED_NOTICE = ("🔑 Sizga ruxsat berildi: endi Mini App reytingida o'yinchi ustiga bossangiz, "
-                        "uning lichkasiga o'tasiz.")
-
-
-def contact_card(r) -> str:
-    name = esc(r["first_name"] or "Oʻyinchi")
-    lines = [f"✉️ <b>{name}</b> bilan bog'lanish", "",
-             f'👉 <a href="tg://user?id={r["user_id"]}">Profilni ochish</a>']
-    if r["username"]:
-        lines.append(f"👉 @{esc(r['username'])}")
-    lines += [f"🆔 <code>{r['user_id']}</code>", "",
-              "<i>Username'i yo'q va profilini yashirgan odamning havolasi ochilmasligi mumkin.</i>"]
-    return "\n".join(lines)
-
-
-# ---------- story bonuslari ----------
-def _ddmm(d) -> str:
-    return d.strftime("%d.%m")
-
-
-def story_caption(link: str) -> str:
-    """Storyga yoziladigan matn (Premium bo'lmaganlarda 200 belgigacha)."""
-    return (f"⛄ Qor odam yasaymiz! Havola orqali kir: +{game.STORY_JOIN_BONUS} kg, "
-            f"birinchi kirganga +{game.STORY_FIRST_BONUS} kg 🎁\n{link}")
-
-
-def story_intro(link: str, next_day, joined: int, pending: bool) -> str:
-    lines = [f"📲 <b>Storyga qo'ying va +{game.STORY_BONUS} kg oling!</b>", "",
-             "1️⃣ Shu rasmni saqlab, Telegram storyingizga qo'ying.",
-             "2️⃣ Storyga o'z havolangizni qo'shing (matn yoki «havola» stikeri orqali):",
-             f"<code>{esc(link)}</code>", "",
-             "🎁 <b>Bonuslar:</b>",
-             f"• Havolangizdan birinchi odam kirishi bilan sizga <b>+{game.STORY_BONUS} kg</b> (avtomatik)",
-             f"• Storydan kirgan har bir yangi odamga <b>+{game.STORY_JOIN_BONUS} kg</b>, "
-             f"birinchisiga <b>+{game.STORY_FIRST_BONUS} kg</b>",
-             f"• Har bir kirgan odam uchun sizga odatdagi taklif bonusi (+{game.REFERRAL_BONUS} kg)",
-             "",
-             "Hech kim kirmadimi? Storyingiz skrinshotini yuboring, admin tekshirib bonusni beradi.",
-             f"<i>Story bonusi {game.STORY_PERIOD_DAYS} kunda bir marta beriladi.</i>"]
-    if joined:
-        lines.append(f"\n👥 Storyingizdan kirganlar: <b>{joined}</b> kishi")
-    if next_day:
-        lines.append(f"\n✅ Bu haftalik bonusni oldingiz. Keyingisi: <b>{_ddmm(next_day)}</b> dan.")
-    elif pending:
-        lines.append("\n⏳ Skrinshotingiz admin tekshiruvida.")
-    return "\n".join(lines)
-
-
-STORY_SEND_PROOF = ("📸 Storyingiz <b>skrinshotini</b> shu chatga rasm qilib yuboring.\n"
-                    "Skrinshotda story va undagi havola ko'rinib tursin. 1 soat ichida kutaman.")
-STORY_PROOF_RECEIVED = "✅ Skrinshot qabul qilindi! Admin tekshirgach, bonus haqida xabar beraman."
-STORY_ALREADY_PENDING = "⏳ Oldingi skrinshotingiz hali tekshirilmoqda. Biroz kuting."
-
-
-def story_wait(next_day) -> str:
-    return (f"✅ Bu haftalik story bonusini oldingiz.\n"
-            f"Keyingisini <b>{_ddmm(next_day)}</b> dan olishingiz mumkin. Storyni qo'yishda davom eting — "
-            f"storydan kirganlar baribir bonus oladi!")
-
-
-def story_review_caption(r, sub_id: int) -> str:
-    name = esc(r["first_name"] or "Oʻyinchi") if r else "Oʻyinchi"
-    tag = f" @{esc(r['username'])}" if r and r["username"] else ""
-    uid = r["user_id"] if r else "?"
-    return (f"📲 <b>Story tekshiruvi #{sub_id}</b>\n"
-            f'👤 <a href="tg://user?id={uid}">{name}</a>{tag} · <code>{uid}</code>\n\n'
-            f"Storyda bot havolasi ko'rinyaptimi? ✅ bosilsa, unga +{game.STORY_BONUS} kg beriladi.")
-
-
-def story_approved(kg: int) -> str:
-    return (f"🎉 Storyingiz tasdiqlandi! Sizga <b>+{game.STORY_BONUS} kg</b> qor.\n"
-            f"Qor odamingiz: <b>{kg} kg</b>. Rahmat! ⛄")
-
-
-STORY_REJECTED = ("😕 Skrinshot tasdiqlanmadi: storyda bot havolasi ko'rinmadi.\n"
-                  "Havolani qo'shib, yangi skrinshot yuboring — «📲 Storyga qo'yish» tugmasi orqali.")
-
-
-def story_join_welcome(bonus: int, first: bool, owner: str) -> str:
-    if first:
-        return (f"🥇 Siz <b>{esc(owner)}</b> storysidan kirgan <b>birinchi</b> odamsiz! "
-                f"Sizga <b>+{bonus} kg</b> sovg'a qor 🎁")
-    return f"🎁 <b>{esc(owner)}</b> storysidan kirganingiz uchun sizga <b>+{bonus} kg</b> sovg'a qor!"
-
-
-def story_owner_reward(kg: int) -> str:
-    return (f"📲 Storyingiz ishladi — havolangizdan odam kirdi! Sizga story bonusi "
-            f"<b>+{game.STORY_BONUS} kg</b>. Hozir: <b>{kg} kg</b>")
-
-
-# ---------- Telegram Stars donat ----------
-DONATE = ("⭐ <b>Qor odamni qoʻllab-quvvatlang!</b>\n\n"
-          "Oʻyin bepul va shunday qoladi. Donatlaringiz serverlar va yangi oʻyinlar uchun sarflanadi.\n\n"
-          "🎁 Rahmat sovgʻasi: har <b>1 ⭐ = +1 kg</b> qor odamingizga.\n\n"
-          "Summani tanlang yoki oʻzingiz yozing: <code>/donat 77</code>")
-DONATE_TITLE = "Qor odamga donat"
-PAYSUPPORT = ("💬 <b>Toʻlovlar boʻyicha yordam</b>\n\n"
-              "Donat Telegram Stars orqali qabul qilinadi. Muammo boʻlsa yoki pulni qaytarish kerak boʻlsa, "
-              "shu yerga yozing — admin javob beradi. Toʻlov chekidagi ID ni ham qoʻshib yuboring.")
-
-
-def donate_desc(stars: int) -> str:
-    return f"{stars} ⭐ donat — rahmat! Sovgʻa: qor odamingizga +{stars} kg ❄️"
-
-
-def donate_thanks(name: str, stars: int, kg) -> str:
-    tail = f" Endi u <b>{kg} kg</b> ⛄" if kg else ""
-    return (f"💛 <b>Katta rahmat, {esc(name)}!</b>\n\n"
-            f"Siz <b>{stars} ⭐</b> donat qildingiz. Rahmat sovgʻasi: qor odamingizga <b>+{stars} kg</b> qoʻshildi.{tail}")
-
-
-def donate_admin(user, stars: int, charge_id: str) -> str:
-    tag = f" @{esc(user.username)}" if user.username else ""
-    return (f"⭐ <b>Yangi donat: {stars} ⭐</b>\n"
-            f'<a href="tg://user?id={user.id}">{esc(user.first_name or "Oʻyinchi")}</a>{tag} · <code>{user.id}</code>\n'
-            f"Chek: <code>{charge_id}</code>\nQaytarish: <code>/refund {user.id} {charge_id}</code>")
+
+def norm(lang) -> str:
+    return lang if lang in _MODULES else DEFAULT
+
+
+def guess(language_code) -> str:
+    """Telegram ilovasi tilidan taxmin (foydalanuvchi hali tanlamagan bo'lsa)."""
+    code = (language_code or "").lower()[:2]
+    if code in ("ru", "uk", "be", "kk", "ky", "tg"):
+        return "ru"
+    if code == "uz":
+        return "uz"
+    if code:
+        return "en"
+    return DEFAULT
+
+
+def set_lang(lang) -> None:
+    _cur.set(norm(lang))
+
+
+def get_lang() -> str:
+    return _cur.get()
+
+
+@contextmanager
+def use(lang):
+    """Vaqtincha boshqa tilda yozish (masalan, boshqa odamga xabar yuborishda)."""
+    token = _cur.set(norm(lang))
+    try:
+        yield
+    finally:
+        _cur.reset(token)
+
+
+def snow_title(title: str, is_group: bool) -> str:
+    """Shaxsiy qor odam nomi bazada o'zbekcha saqlanadi ("Alining qor odami") — joriy tilga o'giramiz."""
+    title = title or ""
+    if is_group or not title.endswith(texts_uz.PRIVATE_SUFFIX):
+        return title
+    name = title[: -len(texts_uz.PRIVATE_SUFFIX)]
+    return _module().private_title(name)
+
+
+def _module():
+    return _MODULES[_cur.get()]
+
+
+def __getattr__(name):
+    if name.startswith("__"):
+        raise AttributeError(name)
+    m = _module()
+    if hasattr(m, name):
+        return getattr(m, name)
+    return getattr(texts_uz, name)

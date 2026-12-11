@@ -122,7 +122,7 @@ async def fresh_db():
     if url:
         import asyncpg
         c = await asyncpg.connect(url)
-        await c.execute("DROP TABLE IF EXISTS users, snowmen, members, contributions, adds, quizzes, quiz_attempts, staff, events, story_rewards, story_subs, story_joins")
+        await c.execute("DROP TABLE IF EXISTS users, snowmen, members, contributions, adds, quizzes, quiz_attempts, staff, events, story_rewards, story_subs, story_joins, ig_bonus, donations, sled_runs")
         await c.close()
     d = DB(":memory:", url=url)
     await d.open()
@@ -150,6 +150,20 @@ def cb_update(chat: Chat, user: User, data: str, photo=True):
                 caption="karta" if photo else None, text=None if photo else "xabar")
     return Update(update_id=nxt(), callback_query=CallbackQuery(id=str(nxt()), from_user=user, chat_instance="ci",
                                                                 data=data, message=m))
+
+
+async def feed(dp, bot, session, update, lang: str = "uz"):
+    """Update'ni botga beradi. Yangi foydalanuvchiga til tanlash chiqsa, `lang` tugmasini o'zi bosadi."""
+    await dp.feed_update(bot, update)
+    calls = session.take()
+    msg = update.message
+    for c in calls:
+        if c[0] == "text" and msg is not None and any(str(x).startswith("lang0:") for x in c[3]):
+            data = next(x for x in c[3] if str(x).endswith(":" + lang))
+            await dp.feed_update(bot, cb_update(msg.chat, msg.from_user, data, photo=False))
+            calls += session.take()
+            break
+    return calls
 
 
 def added_update(chat: Chat, by: User):
@@ -201,8 +215,7 @@ async def main():
     group = Chat(id=-100777, type="supergroup", title="Sinfdoshlar 🎄")
 
     async def do(update):
-        await dp.feed_update(bot, update)
-        calls = session.take()
+        calls = await feed(dp, bot, session, update)
         show(calls)
         return calls
 

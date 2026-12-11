@@ -10,10 +10,17 @@ import texts
 log = logging.getLogger("qorodam.rewards")
 
 
+async def lang_of(db, user_id: int) -> str:
+    try:
+        return texts.norm(await db.get_lang(user_id)) if db else texts.DEFAULT
+    except Exception:
+        return texts.DEFAULT
+
+
 def bonus_keyboard(webapp_url: str = "") -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text="❄️ Qor qoʻshish", callback_data="bonus")]]
+    rows = [[InlineKeyboardButton(text=texts.BTN_ADD, callback_data="bonus")]]
     if webapp_url:
-        rows.append([InlineKeyboardButton(text="⛄ Qor odamni koʻrish", web_app=WebAppInfo(url=webapp_url))])
+        rows.append([InlineKeyboardButton(text=texts.BTN_SEE_SNOWMAN, web_app=WebAppInfo(url=webapp_url))])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -30,20 +37,23 @@ async def give_referral(bot: Bot, db, new_user_id: int, new_user_name: str, ref_
     if welcome and await db.snowman(new_user_id):
         await db.add_bonus(new_user_id, game.WELCOME_BONUS)
     try:
-        await bot.send_message(ref_id, texts.referral_reward(new_user_name, kg, chances),
-                               reply_markup=bonus_keyboard(webapp_url))
+        with texts.use(await lang_of(db, ref_id)):
+            await bot.send_message(ref_id, texts.referral_reward(new_user_name, kg, chances),
+                                   reply_markup=bonus_keyboard(webapp_url))
     except Exception as e:  # taklif qilgan odam botni bloklagan bo'lishi mumkin
         log.info("taklif xabari yuborilmadi %s: %s", ref_id, e)
     return True
 
 
-async def notify_quiz_owner(bot: Bot, owner_id: int, name: str, score: int, total: int, webapp_url: str = ""):
-    kb = None
-    if webapp_url:
-        kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
-            text="🧠 Natijalarni koʻrish", web_app=WebAppInfo(url=f"{webapp_url}/?open=quiz"))]])
+async def notify_quiz_owner(bot: Bot, owner_id: int, name: str, score: int, total: int, webapp_url: str = "", db=None):
+    with texts.use(await lang_of(db, owner_id)):
+        kb = None
+        if webapp_url:
+            kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+                text=texts.BTN_QUIZ_RESULTS, web_app=WebAppInfo(url=f"{webapp_url}/?open=quiz"))]])
+        text = texts.quiz_result_notice(name, score, total)
     try:
-        await bot.send_message(owner_id, texts.quiz_result_notice(name, score, total), reply_markup=kb)
+        await bot.send_message(owner_id, text, reply_markup=kb)
     except Exception as e:
         log.info("viktorina natijasi yuborilmadi %s: %s", owner_id, e)
 
@@ -62,10 +72,11 @@ async def give_story_join(bot: Bot, db, new_user_id: int, new_user_name: str, ow
     res = await db.story_join(owner_id, new_user_id, game.today())
     if res is None:
         return None
-    res["owner_name"] = owner["first_name"] or "Do'stingiz"
+    res["owner_name"] = owner["first_name"] or texts.OWNER_FALLBACK
     if res["owner_reward"]:
         try:
-            await bot.send_message(owner_id, texts.story_owner_reward(res["owner_kg"]))
+            with texts.use(await lang_of(db, owner_id)):
+                await bot.send_message(owner_id, texts.story_owner_reward(res["owner_kg"]))
         except Exception as e:
             log.info("story bonusi xabari yuborilmadi %s: %s", owner_id, e)
     return res

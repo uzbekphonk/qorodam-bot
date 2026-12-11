@@ -14,7 +14,7 @@ from aiohttp.test_utils import TestClient, TestServer
 import bot as app
 import game
 import webapi
-from tests.simulate import FakeTelegram, cb_update, fresh_db, msg_update, nxt
+from tests.simulate import feed, FakeTelegram, cb_update, fresh_db, msg_update, nxt
 from tests.test_miniapp import TOKEN, sign
 
 passed = failed = 0
@@ -52,8 +52,7 @@ async def main():
     pc = lambda u: Chat(id=u.id, type="private")
 
     async def do(u):
-        await dp.feed_update(bot, u)
-        return session.take()
+        return await feed(dp, bot, session, u)
 
     for u in (admin, ali):
         await do(msg_update(pc(u), u, "/start"))

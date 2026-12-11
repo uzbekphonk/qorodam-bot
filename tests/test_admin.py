@@ -20,7 +20,7 @@ import bot as app
 import game
 import render
 from db import DB
-from tests.simulate import BOT_USER, FakeTelegram, cb_update, fresh_db, msg_update, nxt
+from tests.simulate import feed, BOT_USER, FakeTelegram, cb_update, fresh_db, msg_update, nxt
 
 passed = failed = 0
 
@@ -75,8 +75,7 @@ async def main():
     group = Chat(id=-100555, type="supergroup", title="Sinf")
 
     async def do(update):
-        await dp.feed_update(bot, update)
-        return session.take()
+        return await feed(dp, bot, session, update)
 
     print("\n2) Statistika tugmasi faqat adminga ko'rinadi")
     kb_admin = app.keyboard(False, admin.id)

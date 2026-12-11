@@ -27,8 +27,21 @@ MAX_STREAK_BONUS = 5
 QUIZ_SIZES = (5, 10, 15)
 QUIZ_SIZE = 5            # standart
 QUIZ_REWARD_SCORE = 4    # 5 talikda kamida 4 ta (har qanday o'lchamda 80%)
-DONATE_AMOUNTS = (10, 25, 50, 100, 250, 500)   # ⭐ tugmalari
-DONATE_MIN, DONATE_MAX = 1, 10000
+DONATE_AMOUNTS = (5, 10, 25, 50, 100, 250, 500)   # ⭐ tugmalari
+DONATE_MIN, DONATE_MAX = 5, 10000
+
+# chana poygasi
+SLED_DAILY_REWARDS = 3      # kuniga nechta poyga kg beradi
+SLED_MAX_KG = 10            # bitta poygadan eng ko'pi
+SLED_MAX_SPEED = 30         # m/s — undan tez yurib bo'lmaydi (yolg'on natijaga qarshi)
+SLED_MIN_GAP = 3            # qor parchalari orasidagi eng kam masofa (m)
+
+
+def sled_kg(score: int, snow: int) -> int:
+    """Poyga mukofoti: har 4 qor parchasi = 1 kg, har 400 m = +1 kg; kamida 1, ko'pi bilan SLED_MAX_KG (50 m dan kam — 0)."""
+    if score < 50:
+        return 0
+    return max(1, min(SLED_MAX_KG, snow // 4 + score // 400))
 IG_BONUS = 50             # Instagram sahifasiga obuna bo'lganlarga (bir marta)
 IG_URL = "https://www.instagram.com/qorodam_ai"
 STORY_BONUS = 30          # storyga qo'ygan odamga (haftada 1 marta)

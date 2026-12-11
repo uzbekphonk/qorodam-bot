@@ -44,6 +44,11 @@ CREATE TABLE IF NOT EXISTS story_subs (
 CREATE TABLE IF NOT EXISTS story_joins (joiner_id INTEGER PRIMARY KEY, owner_id INTEGER, day TEXT, bonus INTEGER);
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 CREATE TABLE IF NOT EXISTS ig_bonus (user_id INTEGER PRIMARY KEY, day TEXT);
+CREATE TABLE IF NOT EXISTS sled_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, day TEXT, started REAL,
+    done INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, snow INTEGER NOT NULL DEFAULT 0,
+    kg INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS sled_user ON sled_runs (user_id, day);
 CREATE TABLE IF NOT EXISTS donations (
     charge_id TEXT PRIMARY KEY, user_id INTEGER, stars INTEGER, kg INTEGER, day TEXT, ts REAL, refunded INTEGER NOT NULL DEFAULT 0);
 """
@@ -76,6 +81,7 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS last_ts DOUBLE PRECISION;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS notified INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS notify INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS lang TEXT;
 UPDATE users SET last_seen=created_day WHERE last_seen IS NULL;
 -- admin ruxsat bergan odamlar (reytingdan o'yinchilarga yozish)
 CREATE TABLE IF NOT EXISTS staff (user_id BIGINT PRIMARY KEY, added_by BIGINT, day TEXT);
@@ -92,6 +98,12 @@ CREATE TABLE IF NOT EXISTS story_joins (joiner_id BIGINT PRIMARY KEY, owner_id B
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 -- Instagram'ga obuna bonusi (bir marta)
 CREATE TABLE IF NOT EXISTS ig_bonus (user_id BIGINT PRIMARY KEY, day TEXT);
+-- chana poygasi
+CREATE TABLE IF NOT EXISTS sled_runs (
+    id BIGSERIAL PRIMARY KEY, user_id BIGINT, day TEXT, started DOUBLE PRECISION,
+    done INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, snow INTEGER NOT NULL DEFAULT 0,
+    kg INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS sled_user ON sled_runs (user_id, day);
 -- Telegram Stars donatlari
 CREATE TABLE IF NOT EXISTS donations (
     charge_id TEXT PRIMARY KEY, user_id BIGINT, stars INTEGER, kg INTEGER, day TEXT, ts DOUBLE PRECISION,
@@ -132,7 +144,8 @@ class _Sqlite:
                       "ALTER TABLE members ADD COLUMN last_ts REAL",
                       "ALTER TABLE members ADD COLUMN notified INTEGER NOT NULL DEFAULT 1",
                       "ALTER TABLE users ADD COLUMN notify INTEGER NOT NULL DEFAULT 1",
-                      "ALTER TABLE users ADD COLUMN last_seen TEXT"):
+                      "ALTER TABLE users ADD COLUMN last_seen TEXT",
+                      "ALTER TABLE users ADD COLUMN lang TEXT"):
             try:  # eski bazalar uchun yangi ustunlar
                 await self.conn.execute(alter)
             except Exception:
@@ -294,6 +307,11 @@ class DB:
             "story_joins_7": await val("SELECT COUNT(*) AS c FROM story_joins WHERE day>=?", d7),
             "story_joins_all": await val("SELECT COUNT(*) AS c FROM story_joins"),
             "ig_bonus": await val("SELECT COUNT(*) AS c FROM ig_bonus"),
+            "sled_today": await val("SELECT COUNT(*) AS c FROM sled_runs WHERE day=? AND done=1", d),
+            "sled_players_7": await val("SELECT COUNT(DISTINCT user_id) AS c FROM sled_runs WHERE day>=? AND done=1", d7),
+            "lang_ru": await val("SELECT COUNT(*) AS c FROM users WHERE lang='ru'"),
+            "lang_en": await val("SELECT COUNT(*) AS c FROM users WHERE lang='en'"),
+            "lang_uz": await val("SELECT COUNT(*) AS c FROM users WHERE lang='uz'"),
             "don_count": await val("SELECT COUNT(*) AS c FROM donations WHERE refunded=0"),
             "don_users": await val("SELECT COUNT(DISTINCT user_id) AS c FROM donations WHERE refunded=0"),
             "don_stars": await val("SELECT COALESCE(SUM(stars),0) AS c FROM donations WHERE refunded=0"),
@@ -325,6 +343,61 @@ class DB:
             dd = (day - timedelta(days=i)).isoformat()
             r["days"].append({"day": dd, "new": new_by_day.get(dd, 0), "players": players_by_day.get(dd, 0)})
         return r
+
+    # ---------- til ----------
+    async def get_lang(self, user_id: int):
+        row = await self._one("SELECT lang FROM users WHERE user_id=?", user_id)
+        return row["lang"] if row else None
+
+    async def user_langs(self) -> dict:
+        return {r["user_id"]: r["lang"] for r in await self._all("SELECT user_id, lang FROM users WHERE lang IS NOT NULL")}
+
+    async def set_lang(self, user_id: int, lang: str):
+        async with self.w() as s:
+            await s.run("UPDATE users SET lang=? WHERE user_id=?", lang, user_id)
+
+    # ---------- chana poygasi ----------
+    async def sled_start(self, user_id: int, day: date, now: float) -> int:
+        async with self.w() as s:
+            # tugallanmagan eski poygalar keraksiz — o'chiramiz (bazani to'ldirmasin)
+            await s.run("DELETE FROM sled_runs WHERE user_id=? AND done=0", user_id)
+            await s.run("INSERT INTO sled_runs(user_id, day, started) VALUES(?,?,?)", user_id, day.isoformat(), now)
+            return (await s.one("SELECT MAX(id) AS id FROM sled_runs WHERE user_id=?", user_id))["id"]
+
+    async def sled_finish(self, run_id: int, user_id: int, score: int, snow: int, day: date, now: float):
+        """Poyga natijasini saqlaydi. Natija: dict yoki None (poyga topilmadi / allaqachon yakunlangan)."""
+        async with self.w() as s:
+            run = await s.one("SELECT * FROM sled_runs WHERE id=? AND user_id=? AND done=0", run_id, user_id)
+            if run is None:
+                return None
+            elapsed = max(0.0, now - run["started"])
+            # yolg'on natijaga qarshi: masofa vaqtga, qor masofaga mos bo'lishi kerak
+            score = max(0, min(int(score), int(elapsed * game.SLED_MAX_SPEED) + 5))
+            snow = max(0, min(int(snow), score // game.SLED_MIN_GAP + 1))
+            rewarded = (await s.one("SELECT COUNT(*) AS c FROM sled_runs WHERE user_id=? AND day=? AND done=1 AND kg>0",
+                                    user_id, day.isoformat()))["c"]
+            prev = (await s.one("SELECT COALESCE(MAX(score),0) AS b FROM sled_runs WHERE user_id=? AND done=1", user_id))["b"]
+            kg = game.sled_kg(score, snow) if rewarded < game.SLED_DAILY_REWARDS else 0
+            await s.run("UPDATE sled_runs SET done=1, score=?, snow=?, kg=?, day=? WHERE id=?",
+                        score, snow, kg, day.isoformat(), run_id)
+            if kg:
+                await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?", kg, kg, user_id)
+            sm = await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id)
+            left = max(0, game.SLED_DAILY_REWARDS - rewarded - (1 if kg else 0))
+            return {"score": score, "snow": snow, "kg": kg, "left": left, "best": max(prev, score),
+                    "newBest": score > prev, "total": sm["kg"] if sm else 0}
+
+    async def sled_info(self, user_id: int, day: date) -> dict:
+        best = await self._one("SELECT COALESCE(MAX(score),0) AS b FROM sled_runs WHERE user_id=? AND done=1", user_id)
+        used = await self._one("SELECT COUNT(*) AS c FROM sled_runs WHERE user_id=? AND day=? AND done=1 AND kg>0",
+                               user_id, day.isoformat())
+        return {"best": best["b"], "left": max(0, game.SLED_DAILY_REWARDS - used["c"])}
+
+    async def sled_top(self, limit: int = 10):
+        return await self._all(
+            """SELECT r.user_id, u.first_name, MAX(r.score) AS best FROM sled_runs r
+               JOIN users u ON u.user_id = r.user_id WHERE r.done=1 AND r.score>0
+               GROUP BY r.user_id, u.first_name ORDER BY best DESC LIMIT ?""", limit)
 
     async def get_user(self, user_id: int):
         return await self._one("SELECT * FROM users WHERE user_id=?", user_id)

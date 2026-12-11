@@ -55,6 +55,7 @@ class Api:
         self.webapp_url = webapp_url_getter
         self._member_cache = {}
         self._story_png = {}
+        self.on_lang = None   # bot o'z til xotirasini yangilashi uchun (bot.py o'rnatadi)
 
     # ---------- xavfsizlik ----------
     def parse(self, init_data: str):
@@ -99,6 +100,7 @@ class Api:
         user = data.user
         day = game.today()
         is_new = await self.db.upsert_user(user.id, user.first_name, user.username, day)
+        await self.use_lang(user)
         param = body.get("startParam") or data.start_param or ""
         group_id = decode_group(param)
         if group_id is not None:
@@ -108,7 +110,7 @@ class Api:
             chat_id, is_group = group_id, True
         else:
             chat_id, is_group = user.id, False
-            await self.db.get_snowman(user.id, f"{user.first_name}ning qor odami", False, day)
+            await self.db.get_snowman(user.id, texts.texts_uz.private_title(user.first_name or "Mening"), False, day)
             if is_new:
                 ref_id = 0
                 if param.startswith("ref_") and param[4:].isdigit():
@@ -128,7 +130,13 @@ class Api:
         body = await request.json()
         data = self.parse(body.get("initData", ""))
         await self.db.upsert_user(data.user.id, data.user.first_name, data.user.username, game.today())
+        await self.use_lang(data.user)
         return data.user, body
+
+    async def use_lang(self, user):
+        """So'rov davomida foydalanuvchi tilini o'rnatadi (bot bilan bir xil)."""
+        lang = await self.db.get_lang(user.id)
+        texts.set_lang(lang or texts.guess(getattr(user, "language_code", None)))
 
     # ---------- holat ----------
     async def state(self, ctx):
@@ -146,20 +154,21 @@ class Api:
             streak = mine["streak"]
         names = await self.db.today_names(chat_id, day)
         count = await self.db.today_contributors(chat_id, day)
-        nxt = game.next_stage(kg)
+        nxt = texts.next_stage(kg)
         username = self.username()
         if ctx["is_group"]:
             share = f"https://t.me/{username}?startapp={encode_group(chat_id)}"
         else:
             share = f"https://t.me/{username}?startapp=ref_{user.id}"
         return {
-            "title": sm["title"], "isGroup": ctx["is_group"], "kg": kg, "bestKg": sm["best_kg"],
-            "stage": game.stage_index(kg), "stageName": game.stage_name(kg),
+            "lang": texts.get_lang(),
+            "title": texts.snow_title(sm["title"], ctx["is_group"]), "isGroup": ctx["is_group"], "kg": kg,
+            "bestKg": sm["best_kg"], "stage": game.stage_index(kg), "stageName": texts.stage_name(kg),
             "next": {"name": nxt[0], "need": nxt[1]} if nxt else None,
             "progress": round(game.stage_progress(kg), 4),
-            "stages": [{"kg": k, "name": n} for k, n in game.STAGES],
+            "stages": [{"kg": k, "name": n} for (k, _), n in zip(game.STAGES, texts.STAGE_NAMES)],
             "todayCount": count,
-            "todayNames": [{"name": r["first_name"] or "Oʻyinchi", "kg": r["amount"]} for r in names],
+            "todayNames": [{"name": r["first_name"] or texts.PLAYER, "kg": r["amount"]} for r in names],
             "me": {"name": user.first_name, "addedToday": today_mine, "canAdd": wait == 0 or chances > 0,
                    "dailyDone": wait > 0, "bonusChances": chances, "cooldown": game.COOLDOWN,
                    "waitSec": wait, "streak": streak,
@@ -175,6 +184,8 @@ class Api:
             "rules": {"referral": game.REFERRAL_BONUS, "welcome": game.WELCOME_BONUS,
                       "quizSizes": list(game.QUIZ_SIZES)},
             "quiz": {"id": quiz["id"], "link": self.quiz_link(quiz["id"]), "answered": quiz_done} if quiz else None,
+            "sled": {**await self.db.sled_info(user.id, day), "daily": game.SLED_DAILY_REWARDS, "maxKg": game.SLED_MAX_KG},
+            "donate": {"amounts": list(game.DONATE_AMOUNTS), "min": game.DONATE_MIN, "max": game.DONATE_MAX},
         }
 
     async def story_state(self, user_id: int, day):
@@ -188,9 +199,12 @@ class Api:
     async def h_story_png(self, request):
         """Storyga qo'yiladigan 9:16 rasm (Telegram shareToStory shu manzildan oladi)."""
         name = self.username() or "QorOdam_ai"
-        if self._story_png.get("name") != name:
-            self._story_png = {"name": name, "png": await asyncio.to_thread(render.render_story, name)}
-        return web.Response(body=self._story_png["png"], content_type="image/png",
+        lang = texts.norm(request.query.get("lang"))
+        key = f"{name}:{lang}"
+        if key not in self._story_png:
+            with texts.use(lang):
+                self._story_png[key] = await asyncio.to_thread(render.render_story, name)
+        return web.Response(body=self._story_png[key], content_type="image/png",
                             headers={"Cache-Control": "public, max-age=3600"})
 
     def quiz_link(self, quiz_id: str) -> str:
@@ -214,7 +228,7 @@ class Api:
         if res["stage_up"] and ctx["is_group"]:
             try:
                 await self.bot.send_message(ctx["chat_id"], texts.stage_up(st["title"], res["after"]) +
-                                            f"\n👏 {texts.esc(ctx['user'].first_name)} qo'shgan qor bilan!")
+                                            texts.added_by(ctx["user"].first_name))
             except Exception as e:
                 log.info("guruhga e'lon yuborilmadi: %s", e)
         return web.json_response({
@@ -262,7 +276,7 @@ class Api:
                 "id": q["id"], "link": self.quiz_link(q["id"]), "size": len(qs), "created": q["created_ts"],
                 "need": game.quiz_reward_needed(len(qs)),
                 "questions": [{"q": x["q"], "options": x["options"], "correct": x["correct"]} for x in qs],
-                "results": [{"name": r["first_name"] or "Oʻyinchi", "score": r["score"],
+                "results": [{"name": r["first_name"] or texts.PLAYER, "score": r["score"],
                              "answers": json.loads(r["answers"])} for r in rows],
             })
         return web.json_response({"quizzes": out, "quiz": out[0] if out else None})
@@ -296,7 +310,7 @@ class Api:
             return web.json_response({"error": res}, status=409 if res != "not_found" else 404)
         if res["done"]:
             await rewards.notify_quiz_owner(self.bot, res["owner_id"], user.first_name, res["score"], res["total"],
-                                            self.webapp_url())
+                                            self.webapp_url(), self.db)
         res.pop("owner_id", None)
         res["chances"] = await self.db.chances(user.id)
         return web.json_response(res)
@@ -325,11 +339,11 @@ class Api:
             return {"uid": uid, "username": username} if contact else {}
 
         def local_rows(rows):
-            return [{"name": r["first_name"] or "Oʻyinchi", "total": r["total"], "streak": r["streak"],
+            return [{"name": r["first_name"] or texts.PLAYER, "total": r["total"], "streak": r["streak"],
                      "me": r["user_id"] == me, **who(r["user_id"], r["username"])} for r in rows]
 
         def global_rows(rows):
-            return [{"title": r["title"], "kg": r["kg"], "isGroup": bool(r["is_group"]),
+            return [{"title": texts.snow_title(r["title"], bool(r["is_group"])), "kg": r["kg"], "isGroup": bool(r["is_group"]),
                      "me": r["chat_id"] == chat_id,
                      **(who(r["chat_id"], r["username"]) if not r["is_group"] else {})} for r in rows]
 
@@ -376,13 +390,49 @@ class Api:
             stars = int(ctx["body"].get("stars"))
         except (TypeError, ValueError):
             stars = 0
-        if stars not in game.DONATE_AMOUNTS:
+        if not game.DONATE_MIN <= stars <= game.DONATE_MAX:
             raise web.HTTPBadRequest(text=json.dumps({"error": "bad_amount"}), content_type="application/json")
         from aiogram.types import LabeledPrice
         link = await self.bot.create_invoice_link(
             title=texts.DONATE_TITLE, description=texts.donate_desc(stars), payload=f"donate:{stars}",
-            currency="XTR", provider_token="", prices=[LabeledPrice(label=f"{stars} ⭐ donat", amount=stars)])
+            currency="XTR", provider_token="", prices=[LabeledPrice(label=texts.donate_label(stars), amount=stars)])
         return web.json_response({"ok": True, "link": link})
+
+    # ---------- til ----------
+    async def h_lang(self, request):
+        user, body = await self.user_only(request)
+        lang = body.get("lang")
+        if lang not in texts.LANGS:
+            raise web.HTTPBadRequest(text=json.dumps({"error": "bad_lang"}), content_type="application/json")
+        await self.db.set_lang(user.id, lang)
+        if self.on_lang:
+            self.on_lang(user.id, lang)
+        return web.json_response({"ok": True, "lang": lang})
+
+    # ---------- chana poygasi ----------
+    async def h_sled_start(self, request):
+        user, body = await self.user_only(request)
+        await self.db.get_snowman(user.id, texts.texts_uz.private_title(user.first_name or "Mening"), False, game.today())
+        run = await self.db.sled_start(user.id, game.today(), time.time())
+        return web.json_response({"ok": True, "run": run, **await self.db.sled_info(user.id, game.today())})
+
+    async def h_sled_finish(self, request):
+        user, body = await self.user_only(request)
+        try:
+            run, score, snow = int(body.get("run")), int(body.get("score")), int(body.get("snow"))
+        except (TypeError, ValueError):
+            raise web.HTTPBadRequest(text=json.dumps({"error": "bad_request"}), content_type="application/json")
+        res = await self.db.sled_finish(run, user.id, score, snow, game.today(), time.time())
+        if res is None:
+            raise web.HTTPConflict(text=json.dumps({"error": "no_run"}), content_type="application/json")
+        return web.json_response({"ok": True, **res})
+
+    async def h_sled_top(self, request):
+        user, body = await self.user_only(request)
+        rows = await self.db.sled_top(10)
+        return web.json_response({"items": [{"name": r["first_name"] or texts.PLAYER, "best": r["best"],
+                                             "me": r["user_id"] == user.id} for r in rows],
+                                  **await self.db.sled_info(user.id, game.today())})
 
     async def h_index(self, request):
         return web.FileResponse(os.path.join(WEB_DIR, "index.html"),
@@ -402,6 +452,10 @@ def make_app(api: Api) -> web.Application:
     app.router.add_post("/api/top", api.h_top)
     app.router.add_post("/api/contact", api.h_contact)
     app.router.add_post("/api/donate", api.h_donate)
+    app.router.add_post("/api/lang", api.h_lang)
+    app.router.add_post("/api/sled/start", api.h_sled_start)
+    app.router.add_post("/api/sled/finish", api.h_sled_finish)
+    app.router.add_post("/api/sled/top", api.h_sled_top)
     app.router.add_post("/api/quiz/create", api.h_quiz_create)
     app.router.add_post("/api/quiz/mine", api.h_quiz_mine)
     app.router.add_post("/api/quiz/get", api.h_quiz_get)
