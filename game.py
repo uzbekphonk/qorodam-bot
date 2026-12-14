@@ -30,6 +30,33 @@ QUIZ_REWARD_SCORE = 4    # 5 talikda kamida 4 ta (har qanday o'lchamda 80%)
 DONATE_AMOUNTS = (5, 10, 25, 50, 100, 250, 500)   # ⭐ tugmalari
 DONATE_MIN, DONATE_MAX = 5, 10000
 
+# yangi yil: kunlik sovg'a qutisi (butun dekabr, 31-dekabr ham kiradi) va bezaklar (14-yanvargacha)
+NEWYEAR_DECOR_LAST_JAN_DAY = 14
+
+
+def gift_season(day: date) -> bool:
+    return day.month == 12
+
+
+def newyear_info(day: date):
+    """Mini App bezaklari uchun: None — mavsum emas; aks holda Yangi yilgacha qolgan kunlar (0 — bayram kunlari)."""
+    if day.month == 12:
+        return (date(day.year + 1, 1, 1) - day).days
+    if day.month == 1 and day.day <= NEWYEAR_DECOR_LAST_JAN_DAY:
+        return 0
+    return None
+
+
+def roll_gift(rng=random):
+    """Sovg'a: ko'pincha 5–15 kg, ba'zan 20–30 kg, ba'zan +1 qo'shimcha qor imkoniyati."""
+    r = rng.random()
+    if r < .15:
+        return "chance", 1
+    if r < .40:
+        return "big", rng.randint(20, 30)
+    return "kg", rng.randint(5, 15)
+
+
 # chana poygasi
 SLED_DAILY_PLAYS = 10       # kuniga nechta poyga o'ynash mumkin
 SLED_DAILY_REWARDS = 3      # ulardan nechtasi kg beradi (birinchi 3 tasi)

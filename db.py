@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS story_subs (
 CREATE TABLE IF NOT EXISTS story_joins (joiner_id INTEGER PRIMARY KEY, owner_id INTEGER, day TEXT, bonus INTEGER);
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 CREATE TABLE IF NOT EXISTS ig_bonus (user_id INTEGER PRIMARY KEY, day TEXT);
+CREATE TABLE IF NOT EXISTS gifts (user_id INTEGER, day TEXT, kind TEXT, amount INTEGER, PRIMARY KEY (user_id, day));
 CREATE TABLE IF NOT EXISTS sled_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, day TEXT, started REAL,
     done INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, snow INTEGER NOT NULL DEFAULT 0,
@@ -98,6 +99,8 @@ CREATE TABLE IF NOT EXISTS story_joins (joiner_id BIGINT PRIMARY KEY, owner_id B
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 -- Instagram'ga obuna bonusi (bir marta)
 CREATE TABLE IF NOT EXISTS ig_bonus (user_id BIGINT PRIMARY KEY, day TEXT);
+-- yangi yil sovg'a qutisi (kuniga bitta)
+CREATE TABLE IF NOT EXISTS gifts (user_id BIGINT, day TEXT, kind TEXT, amount INTEGER, PRIMARY KEY (user_id, day));
 -- chana poygasi
 CREATE TABLE IF NOT EXISTS sled_runs (
     id BIGSERIAL PRIMARY KEY, user_id BIGINT, day TEXT, started DOUBLE PRECISION,
@@ -307,6 +310,7 @@ class DB:
             "story_joins_7": await val("SELECT COUNT(*) AS c FROM story_joins WHERE day>=?", d7),
             "story_joins_all": await val("SELECT COUNT(*) AS c FROM story_joins"),
             "ig_bonus": await val("SELECT COUNT(*) AS c FROM ig_bonus"),
+            "gifts_today": await val("SELECT COUNT(*) AS c FROM gifts WHERE day=?", d),
             "sled_today": await val("SELECT COUNT(*) AS c FROM sled_runs WHERE day=? AND done=1", d),
             "sled_players_7": await val("SELECT COUNT(DISTINCT user_id) AS c FROM sled_runs WHERE day>=? AND done=1", d7),
             "lang_ru": await val("SELECT COUNT(*) AS c FROM users WHERE lang='ru'"),
@@ -355,6 +359,24 @@ class DB:
     async def set_lang(self, user_id: int, lang: str):
         async with self.w() as s:
             await s.run("UPDATE users SET lang=? WHERE user_id=?", lang, user_id)
+
+    # ---------- yangi yil sovg'a qutisi ----------
+    async def gift_opened(self, user_id: int, day: date):
+        return await self._one("SELECT kind, amount FROM gifts WHERE user_id=? AND day=?", user_id, day.isoformat())
+
+    async def open_gift(self, user_id: int, day: date, rng=None):
+        """Bugungi sovg'a qutisini ochadi. Natija: dict yoki None (bugun ochilgan)."""
+        kind, amount = game.roll_gift(rng or random)
+        async with self.w() as s:
+            if await s.one("SELECT 1 FROM gifts WHERE user_id=? AND day=?", user_id, day.isoformat()):
+                return None
+            await s.run("INSERT INTO gifts(user_id, day, kind, amount) VALUES(?,?,?,?)", user_id, day.isoformat(), kind, amount)
+            if kind == "chance":
+                await s.run("UPDATE users SET bonus_chances=bonus_chances+? WHERE user_id=?", amount, user_id)
+            else:
+                await s.run("UPDATE snowmen SET kg=kg+?, best_kg=MAX(best_kg, kg+?) WHERE chat_id=?", amount, amount, user_id)
+            sm = await s.one("SELECT kg FROM snowmen WHERE chat_id=?", user_id)
+            return {"kind": kind, "amount": amount, "kg": sm["kg"] if sm else 0}
 
     # ---------- chana poygasi ----------
     async def sled_start(self, user_id: int, day: date, now: float):

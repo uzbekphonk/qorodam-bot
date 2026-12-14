@@ -122,7 +122,7 @@ async def fresh_db():
     if url:
         import asyncpg
         c = await asyncpg.connect(url)
-        await c.execute("DROP TABLE IF EXISTS users, snowmen, members, contributions, adds, quizzes, quiz_attempts, staff, events, story_rewards, story_subs, story_joins, ig_bonus, donations, sled_runs")
+        await c.execute("DROP TABLE IF EXISTS users, snowmen, members, contributions, adds, quizzes, quiz_attempts, staff, events, story_rewards, story_subs, story_joins, ig_bonus, donations, sled_runs, gifts")
         await c.close()
     d = DB(":memory:", url=url)
     await d.open()
@@ -368,7 +368,7 @@ async def main():
     got = {x[1] for x in sent if x[0] == "photo"}
     report = next((x[2] for x in sent if x[0] == "text" and "Post yuborildi" in x[2]), "")
     check(len(got) == total_users - 1 and malika.id not in got, f"Post {len(got)} ta foydalanuvchiga yetib bordi")
-    check(f"<b>{total_users - 1}</b>" in report and "bloklagan: 1" in report, "Adminga natija hisoboti keldi (1 ta bloklagan)")
+    check(f"<b>{total_users - 1}</b>" in report and "ochmagan): 1 ta" in report, "Adminga natija hisoboti keldi (1 ta yetib bormadi)")
     check(sum(1 for x in sent if x[0] == "photo" and x[3] == "file_id") == total_users - 2, "Rasm bir marta yuklanib, keyin qayta ishlatildi")
     session.blocked = set()
     del os.environ["ADMIN_IDS"]

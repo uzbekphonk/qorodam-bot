@@ -254,6 +254,7 @@ def admin_stats(st: dict, now: str) -> str:
               f"• Jami: <b>{st['don_stars']} ⭐</b> ({st['don_count']} ta, {st['don_users']} kishi)",
               f"• 7 kunda: <b>{st['don_stars_7']} ⭐</b>",
               f"📸 Instagram bonusini olganlar: <b>{st['ig_bonus']}</b>"]
+    lines += ["", f"🎁 Bugun sovgʻa qutisini ochganlar: <b>{st.get('gifts_today', 0)}</b>"]
     lines += ["", "🛷 <b>Chana poygasi</b>",
               f"• Bugun: <b>{st['sled_today']}</b> poyga · 7 kunda oʻynaganlar: <b>{st['sled_players_7']}</b>",
               "", "🌐 <b>Tillar</b>",

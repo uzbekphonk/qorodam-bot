@@ -57,6 +57,14 @@ def chat_title(chat: Chat, user: User | None) -> str:
     return private_title(user)
 
 
+UNREACHABLE = ("chat not found", "user is deactivated", "bot was blocked", "bot can't initiate", "peer_id_invalid")
+
+
+def unreachable(e: Exception) -> bool:
+    """Foydalanuvchiga umuman yozib bo'lmaydi (botni ochmagan, o'chirilgan akkaunt va h.k.)."""
+    return isinstance(e, TelegramForbiddenError) or any(s in str(e).lower() for s in UNREACHABLE)
+
+
 def private_title(user: User | None) -> str:
     name = (user.first_name if user else None) or "Mening"
     return f"{name}{texts.texts_uz.PRIVATE_SUFFIX}"
@@ -904,16 +912,17 @@ async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
                     break
                 except TelegramRetryAfter as e:
                     await asyncio.sleep(e.retry_after + 1)
-                except TelegramForbiddenError:
-                    stats["blocked"] += 1
-                    break
                 except Exception as e:
-                    log.info("post yuborilmadi %s: %s", uid, e)
-                    stats["failed"] += 1
+                    if unreachable(e):     # bloklagan, botni hech ochmagan yoki akkaunt o'chirilgan
+                        stats["blocked"] += 1
+                        await db.set_notify(uid, False)
+                    else:
+                        log.info("post yuborilmadi %s: %s", uid, e)
+                        stats["failed"] += 1
                     break
             await asyncio.sleep(0.05)
         await bot.send_message(admin_id, f"✅ Post yuborildi: <b>{stats['ok']}</b> ta\n"
-                                         f"🚫 Botni bloklagan: {stats['blocked']} ta\n⚠️ Boshqa xato: {stats['failed']} ta")
+                                         f"🚫 Yetib bormadi (bloklagan yoki botni ochmagan): {stats['blocked']} ta\n⚠️ Boshqa xato: {stats['failed']} ta")
     finally:
         BROADCAST["running"] = False
     return stats
@@ -1117,7 +1126,10 @@ async def remind_once(bot: Bot, now=None) -> int:
             await asyncio.sleep(e.retry_after)
             continue                               # keyingi aylanishda qayta urinadi
         except TelegramBadRequest as e:
-            log.info("eslatma yuborilmadi %s: %s", user_id, e)
+            if unreachable(e):
+                await db.set_notify(user_id, False)
+            else:
+                log.info("eslatma yuborilmadi %s: %s", user_id, e)
         await db.mark_notified([(r["chat_id"], user_id) for r in items])
         await asyncio.sleep(0.05)
     return sent
@@ -1151,7 +1163,7 @@ async def setup_commands(bot: Bot):
             cur = await bot.get_my_short_description(language_code=code)
             if cur.short_description != m.BOT_SHORT:
                 await bot.set_my_short_description(m.BOT_SHORT, language_code=code)
-        except (TelegramBadRequest, TelegramRetryAfter) as e:
+        except Exception as e:   # tavsif muhim emas — bot baribir ishga tushsin
             log.warning("bot tavsifi (%s) o'rnatilmadi: %s", lg, e)
     admin = private + [BotCommand(command="stat", description="📊 Statistika (admin)"),
                        BotCommand(command="ruxsat", description="👥 Reytingdan yozish ruxsati (admin)"),

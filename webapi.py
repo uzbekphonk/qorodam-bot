@@ -8,7 +8,7 @@ import json
 import logging
 import os
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 
 from aiohttp import web
 from aiogram import Bot
@@ -187,7 +187,16 @@ class Api:
             "sled": {**await self.db.sled_info(user.id, day), "daily": game.SLED_DAILY_REWARDS,
                      "dailyPlays": game.SLED_DAILY_PLAYS, "maxKg": game.SLED_MAX_KG},
             "donate": {"amounts": list(game.DONATE_AMOUNTS), "min": game.DONATE_MIN, "max": game.DONATE_MAX},
+            "newYear": game.newyear_info(day),
+            "gift": await self.gift_state(user.id, day) if not ctx["is_group"] else None,
         }
+
+    async def gift_state(self, user_id: int, day):
+        if not game.gift_season(day):
+            return None
+        g = await self.db.gift_opened(user_id, day)
+        return {"opened": {"kind": g["kind"], "amount": g["amount"]} if g else None,
+                "daysLeft": (date(day.year, 12, 31) - day).days}
 
     async def story_state(self, user_id: int, day):
         nxt = await self.db.story_next(user_id, day)
@@ -399,6 +408,17 @@ class Api:
             currency="XTR", provider_token="", prices=[LabeledPrice(label=texts.donate_label(stars), amount=stars)])
         return web.json_response({"ok": True, "link": link})
 
+    # ---------- yangi yil sovg'a qutisi ----------
+    async def h_gift(self, request):
+        ctx = await self.context(request)
+        if ctx["is_group"] or not game.gift_season(ctx["day"]):
+            raise web.HTTPBadRequest(text=json.dumps({"error": "no_gift"}), content_type="application/json")
+        res = await self.db.open_gift(ctx["user"].id, ctx["day"])
+        st = await self.state(ctx)
+        if res is None:
+            return web.json_response({"ok": False, "reason": "already", "state": st})
+        return web.json_response({"ok": True, "gift": {"kind": res["kind"], "amount": res["amount"]}, "state": st})
+
     # ---------- til ----------
     async def h_lang(self, request):
         user, body = await self.user_only(request)
@@ -457,6 +477,7 @@ def make_app(api: Api) -> web.Application:
     app.router.add_post("/api/contact", api.h_contact)
     app.router.add_post("/api/donate", api.h_donate)
     app.router.add_post("/api/lang", api.h_lang)
+    app.router.add_post("/api/gift", api.h_gift)
     app.router.add_post("/api/sled/start", api.h_sled_start)
     app.router.add_post("/api/sled/finish", api.h_sled_finish)
     app.router.add_post("/api/sled/top", api.h_sled_top)

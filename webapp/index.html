@@ -64,6 +64,24 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .sheet{position:relative;z-index:4;background:var(--cream);color:var(--ink);border-radius:28px 28px 0 0;
   padding:12px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.25)}
 .sheet:before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#e2d3b5;margin:0 auto 12px}
+.gift{display:flex;align-items:center;gap:11px;width:100%;margin:0 0 12px;padding:9px 12px;border-radius:16px;
+  background:#fff1f1;border:2px dashed #ff9aa0;color:var(--ink);text-align:left;font:inherit}
+.gift[hidden]{display:none}
+.gift .gic{font-size:28px;line-height:1;flex:none}
+.gift.ready .gic{animation:wiggle 2.6s ease-in-out infinite}
+@keyframes wiggle{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-9deg)}90%{transform:rotate(8deg)}95%{transform:rotate(-4deg)}}
+.gift .gtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.gift .gtx b{font-size:15px;font-weight:900}.gift .gtx span{font-size:12.5px;font-weight:700;color:#8a6262}
+.gift .gbtn{flex:none;font-size:13px;font-weight:900;color:#fff;background:#e8394a;border-radius:12px;padding:8px 12px}
+.gift.done{background:#f1f7ee;border-color:#a9d79a}.gift.done .gtx span{color:#5c7a52}
+.gift.done .gbtn{display:none}
+.gift.opening .gic{animation:shake .5s linear infinite}
+@keyframes shake{0%,100%{transform:rotate(0) scale(1.1)}25%{transform:rotate(-14deg) scale(1.15)}75%{transform:rotate(14deg) scale(1.15)}}
+.garland{position:absolute;left:0;right:0;top:env(safe-area-inset-top);height:20px;z-index:2;pointer-events:none}
+#app.ny .top{padding-top:calc(24px + env(safe-area-inset-top))}
+.garland[hidden]{display:none}
+.chip.ny{background:rgba(34,179,123,.32);padding:0 10px;font-size:12.5px}
+.chip{white-space:nowrap}
 .today{display:flex;align-items:center;gap:8px;margin:-2px 2px 12px;font-size:13.5px;font-weight:800;color:var(--muted);min-height:30px}
 .avs{display:flex}
 .av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px;
@@ -249,9 +267,10 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 <body>
 <div id="app">
   <canvas id="snow"></canvas>
+  <svg class="garland" id="garland" hidden aria-hidden="true" viewBox="0 0 400 20" preserveAspectRatio="none"></svg>
   <div class="top">
     <div class="toprow">
-      <div class="chip" id="streak">🔥 0</div>
+      <div style="display:flex;gap:6px"><div class="chip" id="streak">🔥 0</div><div class="chip ny" id="ny" hidden></div></div>
       <div style="display:flex;gap:8px"><button class="chip" data-open="donate">⭐</button><button class="chip" data-open="rules">❓</button><button class="chip" id="sound">🔊</button></div>
     </div>
     <div class="ribbon" id="title">Qor odam</div>
@@ -271,6 +290,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 
   <div class="sheet">
     <div class="today" id="today"></div>
+    <button class="gift" id="gift" hidden><span class="gic">🎁</span><span class="gtx"><b id="giftT"></b><span id="giftS"></span></span><span class="gbtn" id="giftB"></span></button>
     <button class="big" id="add"><span class="em">❄️</span><span id="addTxt">Qor qoʻshish</span></button>
     <div class="tiles">
       <button class="tile t1" data-open="top"><b>🏆</b><span data-t="tTop">Reyting</span></button>
@@ -441,6 +461,12 @@ uz: {
   sDist: "masofa", sSnow: "qor", sCrash: ["Daraxtga urildingiz!", "Toshga urildingiz!", "Qor odamga urildingiz!"],
   sKg: k => `+${k} kg qor odamingizga!`, sNoKg: "Bu poyga rekord uchun: qor faqat kunning birinchi 3 ta poygasida beriladi.",
   sTooShort: "Kg olish uchun kamida 50 m yuring.", sNewBest: "🏆 Yangi rekord!", sOffline: "Internet yoʻq — natija saqlanmadi.",
+  giftT: "Kunlik sovgʻa qutisi", giftS: n => n ? `31-dekabrgacha har kuni bitta sovgʻa · ${n} kun qoldi` : "Bugun — oxirgi sovgʻa!",
+  giftB: "Ochish", giftDoneT: "Bugungi sovgʻa olindi", giftDoneS: "Ertaga yangi quti kutadi 🎄",
+  giftH: "Sovgʻa qutisi!", giftKgP: "Qor odamingizga qor qoʻshildi. Ertaga yana keling!",
+  giftChanceAmt: "+1 imkoniyat", giftChanceP: "Qoʻshimcha qor qoʻshish imkoniyati! «Bonus qor qoʻshish» tugmasini bosing.",
+  giftDone: d => d.kind === "chance" ? "Bugun: +1 qoʻshimcha imkoniyat" : `Bugun: +${d.amount} kg`,
+  nyDays: n => `🎄 Yangi yilga ${n} kun`, nyHappy: "🎄 Yangi yil muborak!",
   sTopH: "🏆 Chana rekordlari", sNoRuns: "Hali hech kim poyga qilmagan. Birinchi boʻling!", sJump: "Sakrash!",
 },
 ru: {
@@ -517,6 +543,12 @@ ru: {
   sDist: "дистанция", sSnow: "снег", sCrash: ["Врезались в ёлку!", "Врезались в камень!", "Врезались в снеговика!"],
   sKg: k => `+${k} кг вашему снеговику!`, sNoKg: "Этот заезд — за рекордом: снег дают только за первые 3 заезда дня.",
   sTooShort: "Чтобы получить кг, проедьте хотя бы 50 м.", sNewBest: "🏆 Новый рекорд!", sOffline: "Нет интернета — результат не сохранён.",
+  giftT: "Подарок дня", giftS: n => n ? `Каждый день до 31 декабря · осталось ${n} дн.` : "Сегодня — последний подарок!",
+  giftB: "Открыть", giftDoneT: "Подарок дня получен", giftDoneS: "Завтра ждёт новая коробка 🎄",
+  giftH: "Подарок!", giftKgP: "Снег добавлен вашему снеговику. Заходите завтра!",
+  giftChanceAmt: "+1 попытка", giftChanceP: "Дополнительное добавление снега! Нажмите «Бонусный снег».",
+  giftDone: d => d.kind === "chance" ? "Сегодня: +1 попытка" : `Сегодня: +${d.amount} кг`,
+  nyDays: n => `🎄 До НГ ${n} дн.`, nyHappy: "🎄 С Новым годом!",
   sTopH: "🏆 Рекорды на санках", sNoRuns: "Ещё никто не катался. Будьте первым!", sJump: "Прыжок!",
 },
 en: {
@@ -593,6 +625,12 @@ en: {
   sDist: "distance", sSnow: "snow", sCrash: ["You hit a tree!", "You hit a rock!", "You hit a snowman!"],
   sKg: k => `+${k} kg for your snowman!`, sNoKg: "This run is for the record: snow is given only for the first 3 runs of the day.",
   sTooShort: "Ride at least 50 m to earn kg.", sNewBest: "🏆 New record!", sOffline: "No connection — result not saved.",
+  giftT: "Daily gift box", giftS: n => n ? `A gift every day until Dec 31 · ${n} days left` : "Today is the last gift!",
+  giftB: "Open", giftDoneT: "Today's gift collected", giftDoneS: "A new box is waiting tomorrow 🎄",
+  giftH: "Gift box!", giftKgP: "Snow added to your snowman. Come back tomorrow!",
+  giftChanceAmt: "+1 extra add", giftChanceP: "An extra snow add! Tap «Bonus snow» to use it.",
+  giftDone: d => d.kind === "chance" ? "Today: +1 extra add" : `Today: +${d.amount} kg`,
+  nyDays: n => `🎄 ${n} days to New Year`, nyHappy: "🎄 Happy New Year!",
   sTopH: "🏆 Sled records", sNoRuns: "Nobody has raced yet. Be the first!", sJump: "Jump!",
 },
 };
@@ -739,18 +777,23 @@ const cv = $("snow"), cx = cv.getContext("2d");
 let flakes = [];
 function resize() {
   const r = devicePixelRatio || 1; cv.width = innerWidth * r; cv.height = innerHeight * r; cx.setTransform(r, 0, 0, r, 0, 0);
-  flakes = Array.from({ length: Math.round(innerWidth / 6) }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-    r: Math.random() * 2.6 + .8, s: Math.random() * .6 + .25, p: Math.random() * 6.28 }));
+  // mayda, sekin va xira qor — ko'zga halaqit bermasin
+  flakes = Array.from({ length: Math.round(innerWidth / 5) }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+    r: Math.random() * 1.3 + .5, s: Math.random() * .35 + .15, p: Math.random() * 6.28 }));
 }
 addEventListener("resize", resize); resize();
 let boost = 0;
+const sledEl = $("sled");
 (function loop(t) {
+  if (sledEl.classList.contains("on")) { requestAnimationFrame(loop); return; }   // chana ochiq — chizmaymiz
   cx.clearRect(0, 0, innerWidth, innerHeight);
+  cx.fillStyle = "#fff";
   for (const f of flakes) {
-    f.y += f.s * (1 + boost); f.x += Math.sin(t / 1400 + f.p) * .35;
+    f.y += f.s * (1 + boost); f.x += Math.sin(t / 2200 + f.p) * .2;
     if (f.y > innerHeight + 5) { f.y = -5; f.x = Math.random() * innerWidth; }
-    cx.globalAlpha = .35 + f.r / 5; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.29); cx.fillStyle = "#fff"; cx.fill();
+    cx.globalAlpha = .25 + f.r / 6; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.29); cx.fill();
   }
+  cx.globalAlpha = 1;
   boost *= .96;
   requestAnimationFrame(loop);
 })(0);
@@ -763,6 +806,7 @@ function scene(st) {
   const grow = 1 + .07 * st.progress;
   const scale = SCALES[stage] * grow;
   const has = k => stage >= k;
+  const S = st;
   let man = "";
   if (stage === 0) {
     man = `<ellipse cx="200" cy="384" rx="72" ry="11" fill="#0a1d48" opacity=".25"/><circle cx="200" cy="320" r="64" fill="url(#gb)"/>
@@ -783,6 +827,9 @@ function scene(st) {
     ${has(2) ? `<path d="M199 98 L240 106 L199 113 Z" fill="#ff8a1f"/>` : ""}
     ${has(3) ? `<g fill="#1c2233"><rect x="152" y="58" width="96" height="11" rx="5"/><rect x="170" y="8" width="60" height="56" rx="7"/></g>
       <rect x="170" y="48" width="60" height="10" fill="#e8394a"/>` : ""}
+    ${S && S.newYear !== null && S.newYear !== undefined && !has(3) ? `<g><path d="M156 74 Q160 30 206 28 Q246 30 248 74 Z" fill="#e8394a"/>
+      <path d="M206 28 Q252 20 266 54" fill="none" stroke="#e8394a" stroke-width="14" stroke-linecap="round"/>
+      <circle cx="268" cy="58" r="11" fill="#fff"/><rect x="150" y="66" width="104" height="16" rx="8" fill="#fff"/></g>` : ""}
     ${has(5) ? `<path d="M168 4 L168 -26 L184 -10 L200 -34 L216 -10 L232 -26 L232 4 Z" fill="#ffcf3f" stroke="#f29c1f" stroke-width="2"/>` : ""}`;
   }
   const castle = has(4) ? `<g transform="translate(300 386) scale(.62)" fill="#eef5ff">
@@ -794,9 +841,17 @@ function scene(st) {
      <path d="M0 -246 V-300" stroke="#e8394a" stroke-width="5"/><path d="M0 -300 L36 -288 L0 -276 Z" fill="#e8394a"/></g>` : "";
   const sparkles = has(5) ? Array.from({ length: 14 }, (_, i) => `<circle cx="${30 + (i * 97) % 340}" cy="${40 + (i * 53) % 260}" r="${2 + i % 3}" fill="#ffd34a"><animate attributeName="opacity" values="0;1;0" dur="${1.4 + (i % 4) * .4}s" repeatCount="indefinite" begin="${i * .17}s"/></circle>`).join("") : "";
   const manX = has(4) ? -55 : 0;
+  const ny = st.newYear !== null && st.newYear !== undefined;
+  const xtree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="34" ry="6" fill="#0a1d48" opacity=".18"/>
+    <rect x="-5" y="-18" width="10" height="18" fill="#7a4a2a"/><polygon points="0,-118 30,-62 -30,-62" fill="#1f6b4a"/><polygon points="0,-90 40,-16 -40,-16" fill="#1f6b4a"/>
+    <polygon points="0,-118 30,-62 0,-62" fill="#2a8a5e"/><polygon points="0,-90 40,-16 0,-16" fill="#2a8a5e"/>
+    <polygon points="0,-132 4,-122 14,-122 6,-116 9,-106 0,-112 -9,-106 -6,-116 -14,-122 -4,-122" fill="#ffd166"/>
+    <circle cx="-12" cy="-74" r="4" fill="#ff5a5f"/><circle cx="12" cy="-84" r="4" fill="#5ab4ff"/><circle cx="-20" cy="-30" r="4" fill="#ffd166"/>
+    <circle cx="18" cy="-36" r="4" fill="#ff5a5f"/><circle cx="0" cy="-52" r="4" fill="#3ddc97"/></g>`;
+  const trees = ny ? xtree(44, 418, .9) + (has(4) ? "" : xtree(360, 412, .75)) : "";
   return `<defs>${BALL("gb")}${BALL("gm")}${BALL("gh")}</defs>
     <ellipse cx="200" cy="470" rx="330" ry="110" fill="#dce9f8"/><ellipse cx="160" cy="500" rx="300" ry="110" fill="#f4f9ff"/>
-    ${castle}${sparkles}
+    ${trees}${castle}${sparkles}
     <g transform="translate(${manX} 0)"><g id="manScale" style="transform:scale(${scale.toFixed(3)})"><g id="man" class="idle">${man}</g></g></g>`;
 }
 
@@ -813,10 +868,12 @@ function render(st, opts = {}) {
   if (!opts.keepKg) $("kg").textContent = st.kg;
   $("stage").textContent = st.stageName;
   const sk = st.me.streak;
-  $("streak").textContent = t("streak", sk);
+  // Yangi yil sanog'i ko'rinsa, joy tejash uchun olovchada faqat raqam
+  $("streak").textContent = st.newYear !== null && st.newYear !== undefined ? "🔥 " + sk : t("streak", sk);
   $("streak").className = "chip" + (sk >= 2 ? " streak" : sk ? "" : " dim");
   if (lastStage !== st.stage || opts.force) { $("svg").innerHTML = scene(st); lastStage = st.stage; }
   else { const m = $("manScale"); if (m) m.style.transform = `scale(${(SCALES[st.stage] * (1 + .07 * st.progress)).toFixed(3)})`; }
+  renderNewYear(st);
   $("nextTxt").textContent = st.next ? t("next", st.next.name, st.next.need) : t("top");
   $("pctTxt").textContent = st.next ? Math.floor(st.progress * 100) + "%" : "";
   $("bar").style.width = (st.next ? Math.max(st.progress, .03) : 1) * 100 + "%";
@@ -941,6 +998,49 @@ function confetti() {
       { duration: 1400 + Math.random() * 800, easing: "cubic-bezier(.2,.7,.4,1)" }).onfinish = () => c.remove();
   }
 }
+/* ---------- yangi yil: sanoq, gulchambar, sovg'a qutisi ---------- */
+function renderNewYear(st) {
+  const ny = st.newYear, chip = $("ny"), gl = $("garland");
+  chip.hidden = ny === null || ny === undefined;
+  if (!chip.hidden) chip.textContent = ny > 0 ? t("nyDays", ny) : t("nyHappy");
+  if (!chip.hidden && !gl.dataset.on) {
+    const cols = ["#ff5a5f", "#ffd166", "#3ddc97", "#5ab4ff"];
+    // ingichka gulchambar: ekranning eng tepasida, chiplarga tegmaydi
+    let s = `<path d="M0 3 Q 25 11 50 3 T 100 3 T 150 3 T 200 3 T 250 3 T 300 3 T 350 3 T 400 3" fill="none" stroke="#2b3f66" stroke-width="1.5"/>`;
+    for (let i = 0; i < 16; i++) {
+      const x = 12.5 + i * 25;
+      s += `<ellipse cx="${x}" cy="${i % 2 ? 9 : 11}" rx="3.2" ry="4.6" fill="${cols[i % 4]}" opacity=".85"/>`;
+    }
+    gl.innerHTML = s; gl.dataset.on = "1";
+  }
+  gl.toggleAttribute("hidden", chip.hidden);
+  $("app").classList.toggle("ny", !chip.hidden);   // SVG'da .hidden xususiyati yo'q — atribut bilan
+  const g = st.gift, el = $("gift");
+  el.hidden = !g;
+  if (!g) return;
+  el.classList.toggle("done", !!g.opened); el.classList.toggle("ready", !g.opened);
+  $("giftT").textContent = g.opened ? t("giftDoneT") : t("giftT");
+  $("giftS").textContent = g.opened ? t("giftDone", g.opened) + " · " + t("giftDoneS") : t("giftS", g.daysLeft);
+  $("giftB").textContent = t("giftB");
+}
+$("gift").onclick = async () => {
+  if (!S || !S.gift || S.gift.opened || busy) return;
+  busy = true; const el = $("gift"); el.classList.add("opening"); haptic("impactOccurred", "medium");
+  tone(523, .12, "triangle", .07); tone(659, .12, "triangle", .07, .12);
+  try {
+    const [r] = await Promise.all([api("gift"), new Promise(res => setTimeout(res, 900))]);
+    el.classList.remove("opening");
+    render(r.state);
+    if (r.ok) {
+      confetti(); chime([784, 988, 1175, 1568], .08); haptic("notificationOccurred", "success");
+      const gft = r.gift;
+      if (gft.kind === "chance") showPop("🎁", t("giftH"), t("giftChanceAmt"), t("giftChanceP"));
+      else { showPop("🎁", t("giftH"), `+${gft.amount} kg`, t("giftKgP")); boost = 4; }
+    }
+  } catch (e) { el.classList.remove("opening"); haptic("notificationOccurred", "error"); }
+  busy = false;
+};
+
 function showPop(ic, h, amt, p) {
   $("popIc").textContent = ic; $("popH").textContent = h; $("popAmt").textContent = amt; $("popP").innerHTML = p;
   $("pop").classList.add("on"); $("backdrop").classList.add("on");
@@ -1365,10 +1465,13 @@ function spawnRow(y) {
   // qor parchalari yo'li
   if (!G.trail || y > G.trail.until) {
     if (Math.random() < .55) {
-      const x0 = rnd(1.5, WM - 1.5), cnt = 3 + Math.floor(Math.random() * 4), dx = rnd(-.5, .5);
+      const cnt = 3 + Math.floor(Math.random() * 4), dx = rnd(-.4, .4);
+      // yo'lni o'sha qatordagi to'siqlardan uzoqroq joydan boshlaymiz
+      let x0 = rnd(2, WM - 2);
+      for (let k = 0; k < 10 && xs.some(o => Math.abs(o - x0) < 2); k++) x0 = rnd(2, WM - 2);
       for (let i = 0; i < cnt; i++) {
         const gold = Math.random() < .05;
-        G.objs.push({ k: "flake", x: Math.min(WM - 1, Math.max(1, x0 + dx * i)), y: y + 3 + i * 4.5, r: .8, v: gold ? 3 : 1, gold, ph: Math.random() * 6 });
+        G.objs.push({ k: "flake", x: Math.min(WM - 1.8, Math.max(1.8, x0 + dx * i)), y: y + 3 + i * 4.5, r: .8, v: gold ? 3 : 1, gold, ph: Math.random() * 6 });
       }
       G.trail = { x: x0, until: y + 3 + cnt * 4.5 };
     } else if (Math.random() < .18) {
@@ -1380,8 +1483,10 @@ function spawnRow(y) {
 }
 
 /* --- chizish --- */
+const BULBS = ["#ff5a5f", "#ffd166", "#5ab4ff", "#3ddc97"];
 function tree(px, py, s) {
   const h = 2.3 * PPM * s, w = 1.25 * PPM * s;
+  const lights = S && S.newYear !== null && S.newYear !== undefined;
   sx.fillStyle = "rgba(40,70,120,.18)"; sx.beginPath(); sx.ellipse(px + 6, py + 2, w * .5, w * .16, 0, 0, 7); sx.fill();
   sx.fillStyle = "#6b4226"; sx.fillRect(px - w * .07, py - h * .16, w * .14, h * .18);
   const layers = [[1, .0], [.82, .26], [.62, .5]];
@@ -1391,6 +1496,14 @@ function tree(px, py, s) {
     sx.fillStyle = "#2f8a5f"; sx.beginPath(); sx.moveTo(px, top); sx.lineTo(px + w * .5 * k, base); sx.lineTo(px, base); sx.fill();
     sx.fillStyle = "#eef3fa"; sx.beginPath(); sx.moveTo(px, top); sx.lineTo(px + w * .2 * k, top + (base - top) * .38);
     sx.lineTo(px, top + (base - top) * .3); sx.lineTo(px - w * .2 * k, top + (base - top) * .4); sx.fill();
+  }
+  if (lights) {
+    const seed = Math.round(px * 7 + s * 100);
+    for (let i = 0; i < 5; i++) {
+      const fx = ((seed * (i + 3)) % 100) / 100 - .5, fy = .25 + i * .12;
+      sx.fillStyle = BULBS[(seed + i) % 4];
+      sx.beginPath(); sx.arc(px + fx * w * (.3 + fy * .6), py - h * (.72 - fy * .78), Math.max(2, PPM * .07), 0, 7); sx.fill();
+    }
   }
 }
 function rock(px, py) {
@@ -1470,16 +1583,19 @@ function sledDraw() {
   sx.strokeStyle = "rgba(120,150,195,.35)"; sx.lineWidth = 3;
   for (const off of [-.32, .32]) { sx.beginPath(); for (let k = 0; k < G.trailPts.length; k++) {
     const p = G.trailPts[k], X = (p.x + off) * PPM, Y = toY(p.y); k ? sx.lineTo(X, Y) : sx.moveTo(X, Y); } sx.stroke(); }
-  const all = G.decor.map(d => ({ k: "dtree", x: d.x, y: d.y, s: d.s })).concat(G.objs).sort((a, b) => b.y - a.y);
-  for (const o of all) {
+  // 1) yerdagi narsalar (sakrash taxtasi), 2) daraxt/tosh/qor odam — uzoqdan yaqinga,
+  // 3) qor parchalari ENG USTIDA: ular hech qachon archa orqasida qolib ketmaydi
+  for (const o of G.objs) if (o.k === "ramp") { const Y = toY(o.y); if (Y > -120 && Y < SH + 120) ramp(o.x * PPM, Y); }
+  const solid = G.decor.map(d => ({ k: "dtree", x: d.x, y: d.y, s: d.s })).concat(G.objs.filter(o => o.k !== "flake" && o.k !== "ramp"))
+    .sort((a, b) => b.y - a.y);
+  for (const o of solid) {
     const X = o.x * PPM, Y = toY(o.y);
-    if (Y < -120 || Y > SH + 120) continue;
+    if (Y < -160 || Y > SH + 120) continue;
     if (o.k === "tree" || o.k === "dtree") tree(X, Y, o.s);
     else if (o.k === "rock") rock(X, Y);
     else if (o.k === "man") snowman(X, Y);
-    else if (o.k === "flake") flake(X, Y, o);
-    else if (o.k === "ramp") ramp(X, Y);
   }
+  for (const o of G.objs) if (o.k === "flake") { const Y = toY(o.y); if (Y > -60 && Y < SH + 60) flake(o.x * PPM, Y, o); }
   for (const p of G.parts) { sx.globalAlpha = Math.max(0, p.l); sx.fillStyle = p.c || "#fff"; sx.beginPath(); sx.arc(p.x, p.y, p.r, 0, 7); sx.fill(); }
   sx.globalAlpha = 1;
   rider(G.x * PPM, py);
