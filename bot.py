@@ -495,6 +495,7 @@ def is_admin(user_id: int) -> bool:
 # /post -> barcha postlar ro'yxati (tanlab yuboriladi); /post <nomi> -> to'g'ridan-to'g'ri o'sha post.
 # Har bir post: announcements/<fayl>.html + .png. Yangi post qo'shish: shu ro'yxatning boshiga yozing.
 POSTS = {
+    "premium": "premium",
     "chana": "chana",
     "instagram": "instagram",
     "10tonna": "10tonna",
@@ -503,6 +504,7 @@ POSTS = {
     "yangiliklar": "yangiliklar",
 }
 POST_TITLES = {
+    "premium": "🏆 Konkurs: 1-oʻringa 3 oylik Premium (3 tilda)",
     "chana": "🛷 Yangi oʻyin: Chana poygasi (3 tilda)",
     "instagram": "📸 Instagram'ga obuna · +50 kg",
     "10tonna": "❄️ 10 tonna qor",
@@ -535,6 +537,9 @@ def post_parts(name: str = DEFAULT_POST, lang: str | None = None):
             return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[btn]])
         if name == "instagram":
             return photo, caption, ig_keyboard()
+        if name == "premium" and WEBAPP_URL:
+            return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_PLAY)],
+                                                                         [webapp_btn(texts.BTN_TOP, "/?open=top")]])
         if name == "chana" and WEBAPP_URL:
             return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_SLED, "/?open=sled")]])
         kb = InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_PLAY)]]) if WEBAPP_URL else None
@@ -684,6 +689,26 @@ async def on_paid(message: Message):
                 await message.bot.send_message(aid, texts.donate_admin(user, stars, p.telegram_payment_charge_id))
         except (TelegramForbiddenError, TelegramBadRequest):
             pass
+
+
+@router.message(Command("golib", "top5"))
+async def cmd_winner(message: Message):
+    """Admin uchun: konkurs g'olibini aniqlash — shaxsiy qor odamlar reytingining tepasi (yashirinlar hisobga olinmaydi)."""
+    if is_group(message.chat) or not is_admin(message.from_user.id):
+        return
+    rows = await db.top_personal(10)
+    from datetime import datetime
+    now = datetime.now(game.TZ).strftime("%d.%m.%Y %H:%M")
+    lines = [f"🏆 <b>Shaxsiy qor odamlar — TOP 10</b> ({now})", ""]
+    for i, r in enumerate(rows):
+        tag = f" @{texts.esc(r['username'])}" if r["username"] else ""
+        lines.append(f"{i + 1}. <a href=\"tg://user?id={r['user_id']}\">{texts.esc(r['first_name'] or 'Oʻyinchi')}</a>{tag}"
+                     f" — <b>{r['kg']} kg</b> · <code>{r['user_id']}</code>")
+    if not rows:
+        lines.append("Hali hech kim yoʻq.")
+    lines += ["", "<i>Admin(lar) bu roʻyxatda yoʻq. Gʻolib — 31-dekabr 23:59 dagi 1-oʻrin.</i>"]
+    with texts.use("uz"):
+        await message.answer("\n".join(lines))
 
 
 @router.message(Command("paysupport"))

@@ -593,6 +593,13 @@ class DB:
                LEFT JOIN users u ON u.user_id=s.chat_id AND s.is_group=0
                WHERE s.kg>0""" + self._hide_snow("s") + """ ORDER BY s.kg DESC, s.chat_id LIMIT ? OFFSET ?""", limit, offset)
 
+    async def top_personal(self, limit: int = 10):
+        """Faqat shaxsiy qor odamlar (konkurs uchun), yashirinlarsiz."""
+        return await self._all(
+            """SELECT s.chat_id AS user_id, s.kg, u.first_name, u.username FROM snowmen s
+               LEFT JOIN users u ON u.user_id=s.chat_id
+               WHERE s.is_group=0 AND s.kg>0""" + self._hide("s.chat_id") + """ ORDER BY s.kg DESC, s.chat_id LIMIT ?""", limit)
+
     async def count_snowmen(self) -> int:
         return (await self._one("SELECT COUNT(*) AS c FROM snowmen WHERE kg>0" + self._hide_snow()))["c"]
 

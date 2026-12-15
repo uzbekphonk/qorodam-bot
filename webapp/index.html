@@ -1766,6 +1766,7 @@ if (!initData) {
   else if (qs.get("open") === "quiz") openD("quiz");
   else if (qs.get("open") === "story") openD("invite");
   else if (qs.get("open") === "sled") openSled();
+  else if (qs.get("open") === "top") { openD("top"); const gb = document.querySelector('[data-tab="global"]'); if (gb) gb.click(); }
 });
 })();
 </script>
