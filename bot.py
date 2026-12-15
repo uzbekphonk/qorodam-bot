@@ -480,6 +480,14 @@ def admin_ids() -> set:
     return {int(x) for x in os.environ.get("ADMIN_IDS", "").replace(" ", "").split(",") if x.lstrip("-").isdigit()}
 
 
+def hidden_ids() -> set:
+    """Reytinglarda ko'rinmaydiganlar: HIDE_FROM_TOP (vergul bilan), berilmasa — adminlar."""
+    raw = os.environ.get("HIDE_FROM_TOP")
+    if raw is None:
+        return admin_ids()
+    return {int(x) for x in raw.replace(" ", "").split(",") if x.lstrip("-").isdigit()}
+
+
 def is_admin(user_id: int) -> bool:
     return user_id in admin_ids()
 
@@ -1226,6 +1234,7 @@ async def main():
 
     db_url = os.environ.get("DATABASE_URL", "").strip() or None
     db = DB(os.environ.get("DB_PATH", os.path.join(BASE, "qorodam.db")), url=db_url)
+    db.hidden = tuple(hidden_ids())
     await db.open()
     log.info("Baza: %s", "PostgreSQL" if db_url else "SQLite")
     bot = Bot(token, default=DefaultBotProperties(parse_mode="HTML"))

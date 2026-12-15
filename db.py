@@ -232,6 +232,19 @@ class DB:
         self.url = url
         self.b = _Pg() if url else _Sqlite()
         self.lock = asyncio.Lock()
+        # reytinglarda ko'rsatilmaydigan foydalanuvchilar (masalan, admin). Qori va kg'i saqlanadi,
+        # faqat ro'yxatlarda va o'rin hisobida yo'q.
+        self.hidden: tuple = ()
+
+    def _hide(self, col: str) -> str:
+        """Yashirin foydalanuvchilarni chiqarib tashlovchi SQL bo'lagi (raqamlar — SQL in'ektsiyasi yo'q)."""
+        ids = [int(x) for x in self.hidden]
+        return f" AND {col} NOT IN ({','.join(str(i) for i in ids)})" if ids else ""
+
+    def _hide_snow(self, alias: str = "") -> str:
+        p = f"{alias}." if alias else ""
+        ids = [int(x) for x in self.hidden]
+        return f" AND NOT ({p}is_group=0 AND {p}chat_id IN ({','.join(str(i) for i in ids)}))" if ids else ""
 
     async def open(self):
         await self.b.open(self.url or self.path)
@@ -429,7 +442,7 @@ class DB:
     async def sled_top(self, limit: int = 10):
         return await self._all(
             """SELECT r.user_id, u.first_name, MAX(r.score) AS best FROM sled_runs r
-               JOIN users u ON u.user_id = r.user_id WHERE r.done=1 AND r.score>0
+               JOIN users u ON u.user_id = r.user_id WHERE r.done=1 AND r.score>0""" + self._hide("r.user_id") + """
                GROUP BY r.user_id, u.first_name ORDER BY best DESC LIMIT ?""", limit)
 
     async def get_user(self, user_id: int):
@@ -568,23 +581,25 @@ class DB:
         return await self._all(
             """SELECT m.user_id, m.total, m.streak, u.first_name, u.username FROM members m
                LEFT JOIN users u ON u.user_id=m.user_id
-               WHERE m.chat_id=? ORDER BY m.total DESC, m.user_id LIMIT ? OFFSET ?""", chat_id, limit, offset)
+               WHERE m.chat_id=?""" + self._hide("m.user_id") + """ ORDER BY m.total DESC, m.user_id LIMIT ? OFFSET ?""",
+            chat_id, limit, offset)
 
     async def count_members(self, chat_id: int) -> int:
-        return (await self._one("SELECT COUNT(*) AS c FROM members WHERE chat_id=?", chat_id))["c"]
+        return (await self._one("SELECT COUNT(*) AS c FROM members WHERE chat_id=?" + self._hide("user_id"), chat_id))["c"]
 
     async def top_snowmen(self, limit: int = 10, offset: int = 0):
         return await self._all(
             """SELECT s.chat_id, s.title, s.is_group, s.kg, u.username FROM snowmen s
                LEFT JOIN users u ON u.user_id=s.chat_id AND s.is_group=0
-               WHERE s.kg>0 ORDER BY s.kg DESC, s.chat_id LIMIT ? OFFSET ?""", limit, offset)
+               WHERE s.kg>0""" + self._hide_snow("s") + """ ORDER BY s.kg DESC, s.chat_id LIMIT ? OFFSET ?""", limit, offset)
 
     async def count_snowmen(self) -> int:
-        return (await self._one("SELECT COUNT(*) AS c FROM snowmen WHERE kg>0"))["c"]
+        return (await self._one("SELECT COUNT(*) AS c FROM snowmen WHERE kg>0" + self._hide_snow()))["c"]
 
     async def place_of(self, chat_id: int) -> int:
         return (await self._one(
-            "SELECT 1 + COUNT(*) AS p FROM snowmen WHERE kg > (SELECT kg FROM snowmen WHERE chat_id=?)", chat_id))["p"]
+            "SELECT 1 + COUNT(*) AS p FROM snowmen WHERE kg > (SELECT kg FROM snowmen WHERE chat_id=?)" + self._hide_snow(),
+            chat_id))["p"]
 
     # ---------- ruxsatlar: reytingdan o'yinchilarga yozish ----------
     async def find_user(self, ref: str):
