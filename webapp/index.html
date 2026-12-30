@@ -256,6 +256,80 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .big.bonus{background:linear-gradient(180deg,#9ef0c8,var(--green));box-shadow:0 6px 0 #138a5c,0 12px 22px rgba(34,179,123,.35);color:#fff}
 .big.bonus:active{box-shadow:0 1px 0 #138a5c}
 
+/* ---------- silliq harakatlar ---------- */
+.big,.btn,.tile b,.chip,.gift,.donGrid button,.langs button,.size,.row,.seg button{
+  transition:transform .22s cubic-bezier(.2,.9,.3,1.25),box-shadow .22s ease,filter .22s ease,background-color .22s ease,opacity .22s ease}
+@media (hover:hover){
+  .big:hover{transform:translateY(-2px);filter:brightness(1.05)}
+  .tile:hover b{transform:translateY(-3px) scale(1.05);filter:brightness(1.06)}
+  .chip:hover{background:rgba(255,255,255,.2)}
+  .btn:hover,.donGrid button:hover,.langs button:hover{transform:translateY(-2px);filter:brightness(1.05)}
+  .row:hover{transform:translateX(3px)}
+  .gift:hover{transform:translateY(-2px)}
+  .scene svg:hover{cursor:zoom-in}
+}
+.chip:active,.gift:active{transform:scale(.97)}
+.tile:active b{transform:translateY(3px) scale(.96)}
+.drawer.on .row{animation:rowIn .42s cubic-bezier(.2,.9,.3,1) both}
+.drawer.on .row:nth-child(2){animation-delay:.04s}.drawer.on .row:nth-child(3){animation-delay:.08s}
+.drawer.on .row:nth-child(4){animation-delay:.12s}.drawer.on .row:nth-child(5){animation-delay:.16s}
+.drawer.on .row:nth-child(n+6){animation-delay:.2s}
+@keyframes rowIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#app.enter .top{animation:enterTop .7s cubic-bezier(.2,.9,.3,1) both}
+#app.enter .scene{animation:enterScene .9s cubic-bezier(.2,.9,.3,1.1) .08s both}
+#app.enter .progress,#app.enter .melt{animation:enterUp .6s cubic-bezier(.2,.9,.3,1) .2s both}
+#app.enter .sheet{animation:enterUp .7s cubic-bezier(.2,.9,.3,1) .28s both}
+@keyframes enterTop{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+@keyframes enterScene{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:none}}
+@keyframes enterUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+[id^=manScale],[id^=man].idle{transform-origin:200px 380px;transform-box:view-box}
+.zbtn{position:absolute;right:14px;bottom:8px;z-index:3;width:40px;height:40px;border-radius:50%;background:rgba(8,22,52,.55);
+  display:grid;place-items:center;backdrop-filter:blur(6px)}
+/* zoom oynasi */
+.zoom{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--night1),var(--night2));
+  opacity:0;pointer-events:none;transform:scale(1.04);transition:opacity .3s ease,transform .35s cubic-bezier(.2,.9,.3,1)}
+.zoom.on{opacity:1;pointer-events:auto;transform:none}
+.zhead{display:flex;align-items:center;justify-content:space-between;padding:calc(12px + env(safe-area-inset-top)) 16px 6px}
+.zhead b{font-size:20px;font-weight:900}
+.zstage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
+.zstage:active{cursor:grabbing}
+#zWrap{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;transform-origin:50% 50%}
+#zWrap svg{width:min(100%,520px);height:100%}
+.zstage.locked #zWrap{filter:grayscale(.55) brightness(.85)}
+.zlock{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:2;padding:8px 14px;border-radius:14px;
+  background:rgba(8,22,52,.8);font-weight:900;font-size:14px;white-space:nowrap}
+.zlock[hidden]{display:none}
+.zctrl{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;gap:8px}
+.zctrl button{width:44px;height:44px;border-radius:14px;background:rgba(8,22,52,.7);font-size:22px;font-weight:900;backdrop-filter:blur(6px)}
+.zthumbs{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 6px;scrollbar-width:none}
+.zthumbs button{flex:none;width:86px;border-radius:16px;background:rgba(255,255,255,.08);padding:6px 4px 8px;border:2px solid transparent}
+.zthumbs button.on{border-color:var(--gold);background:rgba(255,207,63,.16)}
+.zthumbs button.lk svg{filter:grayscale(.6) brightness(.8)}
+.zthumbs svg{width:100%;height:64px;display:block}
+.zthumbs span{display:block;font-size:11px;font-weight:800;line-height:1.2;margin-top:4px;opacity:.9}
+.zhint{text-align:center;font-size:12.5px;font-weight:700;opacity:.65;padding:0 16px calc(12px + env(safe-area-inset-bottom))}
+.musicb{width:100%;height:46px;border-radius:13px;background:#fff;box-shadow:0 3px 0 #e5d6b8;font-weight:900;font-size:14px;color:var(--ink);margin:0 0 14px}
+.musicb.on{background:#e7f7ef;box-shadow:0 3px 0 #a9d7b9}
+/* kirish animatsiyasi */
+.intro .isv{width:220px;height:240px;overflow:visible}
+.intro .b1{animation:drop .55s cubic-bezier(.3,1.5,.5,1) .15s both}
+.intro .b2{animation:drop .55s cubic-bezier(.3,1.5,.5,1) .5s both}
+.intro .b3{animation:drop .55s cubic-bezier(.3,1.5,.5,1) .85s both}
+.intro .face{animation:pop .35s ease 1.25s both}
+.intro .ihat{animation:hatDrop .6s cubic-bezier(.3,1.6,.5,1) 1.35s both}
+.intro .ititle{font-size:38px;font-weight:900;letter-spacing:-.5px;animation:pop .5s cubic-bezier(.3,1.6,.5,1) 1.55s both}
+.intro .ititle span{color:var(--gold)}
+.intro p{animation:fadeIn .5s ease 1.8s both}
+.intro .spin{display:none}
+.intro.fast .b1,.intro.fast .b2,.intro.fast .b3,.intro.fast .face,.intro.fast .ihat,.intro.fast .ititle,.intro.fast p{animation-duration:.3s;animation-delay:0s}
+.intro.out{animation:introOut .5s cubic-bezier(.4,0,.2,1) both}
+@keyframes drop{from{transform:translateY(-320px);opacity:0}60%{opacity:1}to{transform:none;opacity:1}}
+@keyframes hatDrop{from{transform:translateY(-200px) rotate(-30deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:.85}}
+@keyframes introOut{to{opacity:0;transform:scale(1.08);filter:blur(4px)}}
+.intro .b1,.intro .b2,.intro .b3,.intro .face,.intro .ihat{transform-box:fill-box;transform-origin:50% 100%}
+@media (prefers-reduced-motion:reduce){.intro *,#app.enter *{animation-duration:.01s!important;animation-delay:0s!important}}
 .center{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:14px;padding:30px;text-align:center;background:linear-gradient(180deg,var(--night1),var(--night2))}
 .center .ic{font-size:72px}
@@ -280,6 +354,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 
   <div class="scene">
     <svg id="svg" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet"></svg>
+    <button class="zbtn" id="zoomBtn" aria-label="Kattalashtirish"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></svg></button>
   </div>
 
   <div class="melt" id="melt"></div>
@@ -330,6 +405,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 <div class="drawer" id="d-rules">
   <h2><span data-t="hRules">📜 Qanday oʻynaladi?</span> <button class="x" data-close>✕</button></h2>
   <div class="scroll">
+    <button class="musicb" id="musicBtn"></button>
     <b style="display:block;font-weight:900;margin:2px 2px 8px" data-t="langH">🌐 Til</b>
     <div class="langs"><button data-lang="uz">🇺🇿 Oʻzbekcha</button><button data-lang="ru">🇷🇺 Русский</button><button data-lang="en">🇬🇧 English</button></div>
     <div id="rulesList"></div>
@@ -366,13 +442,35 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
   <button class="btn gold" id="popOk" style="margin-top:16px" data-t="popOk">Zoʻr!</button>
 </div>
 
+<div class="zoom" id="zoom">
+  <div class="zhead"><b id="zTitle"></b><button class="chip" id="zX" aria-label="Yopish">✕</button></div>
+  <div class="zstage" id="zStage"><div id="zWrap"><svg id="zSvg" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet"></svg></div>
+    <div class="zlock" id="zLock" hidden></div>
+    <div class="zctrl"><button id="zPlus" aria-label="+">+</button><button id="zMinus" aria-label="−">−</button><button id="zReset" aria-label="1:1">⟲</button></div></div>
+  <div class="zthumbs" id="zThumbs"></div>
+  <p class="zhint" data-t="zHint"></p>
+</div>
+
 <div class="sled" id="sled">
   <canvas id="sledCv"></canvas>
   <div class="shud"><span class="chip" id="sDist">0 m</span><span class="chip" id="sSnow">❄️ 0</span><button class="chip" id="sX">✕</button></div>
   <div class="spanel" id="sPanel" hidden></div>
 </div>
 
-<div class="center" id="loading"><div class="spin"></div><p data-t="loading">Qor odam yuklanmoqda…</p></div>
+<div class="center intro" id="loading">
+  <svg class="isv" viewBox="0 0 220 240" aria-hidden="true">
+    <defs><radialGradient id="ib" cx="50%" cy="50%" fx="34%" fy="28%" r="62%"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#dfe9f7"/><stop offset="1" stop-color="#a7bfe0"/></radialGradient></defs>
+    <ellipse cx="110" cy="232" rx="78" ry="9" fill="#0a1d48" opacity=".35"/>
+    <circle class="b1" cx="110" cy="182" r="52" fill="url(#ib)"/>
+    <circle class="b2" cx="110" cy="114" r="38" fill="url(#ib)"/>
+    <circle class="b3" cx="110" cy="62" r="29" fill="url(#ib)"/>
+    <g class="face"><circle cx="100" cy="56" r="3.8" fill="#171c28"/><circle cx="120" cy="56" r="3.8" fill="#171c28"/>
+      <path d="M109 62 L134 67 L109 71 Z" fill="#f47a12"/><circle cx="110" cy="104" r="4" fill="#171c28"/><circle cx="110" cy="122" r="4" fill="#171c28"/></g>
+    <g class="ihat"><rect x="88" y="34" width="44" height="7" rx="3" fill="#1c2233"/><rect x="96" y="6" width="28" height="30" rx="4" fill="#1c2233"/><rect x="96" y="27" width="28" height="6" fill="#e8394a"/></g>
+  </svg>
+  <div class="ititle">Qor <span>odam</span></div>
+  <div class="spin"></div><p data-t="loading">Qor odam yuklanmoqda…</p>
+</div>
 
 <script>
 (() => {
@@ -466,6 +564,8 @@ uz: {
   giftH: "Sovgʻa qutisi!", giftKgP: "Qor odamingizga qor qoʻshildi. Ertaga yana keling!",
   giftChanceAmt: "+1 imkoniyat", giftChanceP: "Qoʻshimcha qor qoʻshish imkoniyati! «Bonus qor qoʻshish» tugmasini bosing.",
   giftDone: d => d.kind === "chance" ? "Bugun: +1 qoʻshimcha imkoniyat" : `Bugun: +${d.amount} kg`,
+  zHint: "Ikki barmoq bilan kattalashtiring, suring yoki ikki marta bosing", zLocked: kg => `🔒 ${kg} kg da ochiladi`,
+  musicOn: "🎵 Fon musiqasi: yoqilgan", musicOff: "🎵 Fon musiqasi: oʻchirilgan",
   nyDays: n => `🎄 Yangi yilga ${n} kun`, nyHappy: "🎄 Yangi yil muborak!",
   sTopH: "🏆 Chana rekordlari", sNoRuns: "Hali hech kim poyga qilmagan. Birinchi boʻling!", sJump: "Sakrash!",
 },
@@ -548,6 +648,8 @@ ru: {
   giftH: "Подарок!", giftKgP: "Снег добавлен вашему снеговику. Заходите завтра!",
   giftChanceAmt: "+1 попытка", giftChanceP: "Дополнительное добавление снега! Нажмите «Бонусный снег».",
   giftDone: d => d.kind === "chance" ? "Сегодня: +1 попытка" : `Сегодня: +${d.amount} кг`,
+  zHint: "Увеличивайте двумя пальцами, двигайте или нажмите дважды", zLocked: kg => `🔒 Откроется на ${kg} кг`,
+  musicOn: "🎵 Фоновая музыка: включена", musicOff: "🎵 Фоновая музыка: выключена",
   nyDays: n => `🎄 До НГ ${n} дн.`, nyHappy: "🎄 С Новым годом!",
   sTopH: "🏆 Рекорды на санках", sNoRuns: "Ещё никто не катался. Будьте первым!", sJump: "Прыжок!",
 },
@@ -630,6 +732,8 @@ en: {
   giftH: "Gift box!", giftKgP: "Snow added to your snowman. Come back tomorrow!",
   giftChanceAmt: "+1 extra add", giftChanceP: "An extra snow add! Tap «Bonus snow» to use it.",
   giftDone: d => d.kind === "chance" ? "Today: +1 extra add" : `Today: +${d.amount} kg`,
+  zHint: "Pinch to zoom, drag to move or double-tap", zLocked: kg => `🔒 Unlocks at ${kg} kg`,
+  musicOn: "🎵 Background music: on", musicOff: "🎵 Background music: off",
   nyDays: n => `🎄 ${n} days to New Year`, nyHappy: "🎄 Happy New Year!",
   sTopH: "🏆 Sled records", sNoRuns: "Nobody has raced yet. Be the first!", sJump: "Jump!",
 },
@@ -769,7 +873,8 @@ function tone(freq, dur, type = "sine", vol = .12, delay = 0) {
 }
 const chime = (notes, gap = .09) => notes.forEach((n, i) => tone(n, .5, "triangle", .1, i * gap));
 function renderSound() { $("sound").textContent = soundOn ? "🔊" : "🔈"; $("sound").classList.toggle("dim", !soundOn); }
-$("sound").onclick = () => { soundOn = !soundOn; try { localStorage.setItem("qo_sound", soundOn ? "1" : "0"); } catch (e) {} renderSound(); haptic("selectionChanged"); };
+$("sound").onclick = () => { soundOn = !soundOn; try { localStorage.setItem("qo_sound", soundOn ? "1" : "0"); } catch (e) {} renderSound(); haptic("selectionChanged");
+  if (typeof musicStart === "function") soundOn ? musicStart() : musicStop(); };
 renderSound();
 
 /* ---------- qor yog'ishi ---------- */
@@ -778,8 +883,14 @@ let flakes = [];
 function resize() {
   const r = devicePixelRatio || 1; cv.width = innerWidth * r; cv.height = innerHeight * r; cx.setTransform(r, 0, 0, r, 0, 0);
   // mayda, sekin va xira qor — ko'zga halaqit bermasin
-  flakes = Array.from({ length: Math.round(innerWidth / 5) }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight,
-    r: Math.random() * 1.3 + .5, s: Math.random() * .35 + .15, p: Math.random() * 6.28 }));
+  // uch qatlam: uzoq (mayda, sekin, xira), o'rta, yaqin (kamroq, biroz kattaroq) — chuqurlik hissi, lekin ko'zni charchatmaydi
+  const L3 = [[.62, .35, .8, .08, .16, .22], [.3, .8, 1.4, .18, .32, .34], [.08, 1.4, 2.2, .34, .5, .42]];
+  const n = Math.round(innerWidth / 4);
+  flakes = [];
+  for (const [part, r0, r1, s0, s1, a] of L3)
+    for (let i = 0; i < Math.round(n * part); i++)
+      flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: r0 + Math.random() * (r1 - r0),
+                    s: s0 + Math.random() * (s1 - s0), p: Math.random() * 6.28, a });
 }
 addEventListener("resize", resize); resize();
 let boost = 0;
@@ -788,71 +899,157 @@ const sledEl = $("sled");
   if (sledEl.classList.contains("on")) { requestAnimationFrame(loop); return; }   // chana ochiq — chizmaymiz
   cx.clearRect(0, 0, innerWidth, innerHeight);
   cx.fillStyle = "#fff";
+  const wind = Math.sin(t / 9000) * .35;     // juda sekin o'zgaradigan shamol
   for (const f of flakes) {
-    f.y += f.s * (1 + boost); f.x += Math.sin(t / 2200 + f.p) * .2;
+    f.y += f.s * (1 + boost); f.x += Math.sin(t / 2200 + f.p) * .2 + wind * f.s;
     if (f.y > innerHeight + 5) { f.y = -5; f.x = Math.random() * innerWidth; }
-    cx.globalAlpha = .25 + f.r / 6; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.29); cx.fill();
+    if (f.x > innerWidth + 5) f.x = -5; else if (f.x < -5) f.x = innerWidth + 5;
+    cx.globalAlpha = f.a; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.29); cx.fill();
   }
   cx.globalAlpha = 1;
   boost *= .96;
   requestAnimationFrame(loop);
 })(0);
 
-/* ---------- qor odam (SVG) ---------- */
+/* ---------- qor odam (SVG, realistik) ---------- */
 const SCALES = [1.55, 1.08, 1.1, 1.0, 0.95, 0.9];
-const BALL = id => `<radialGradient id="${id}" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".65" stop-color="#eaf2fc"/><stop offset="1" stop-color="#b3c8e4"/></radialGradient>`;
-function scene(st) {
-  const stage = st.stage;
-  const grow = 1 + .07 * st.progress;
-  const scale = SCALES[stage] * grow;
-  const has = k => stage >= k;
-  const S = st;
-  let man = "";
-  if (stage === 0) {
-    man = `<ellipse cx="200" cy="384" rx="72" ry="11" fill="#0a1d48" opacity=".25"/><circle cx="200" cy="320" r="64" fill="url(#gb)"/>
-           <circle cx="182" cy="306" r="5" fill="#1b2236" opacity=".0"/>`;
-  } else {
-    man = `<ellipse cx="200" cy="384" rx="110" ry="14" fill="#0a1d48" opacity=".25"/>
-    ${has(2) ? `<g stroke="#6b4226" stroke-width="6" stroke-linecap="round" fill="none">
-      <path d="M150 196 L92 150 M104 160 L96 132"/><path d="M250 196 L310 160 M296 170 L314 140"/></g>` : ""}
-    <circle cx="200" cy="300" r="86" fill="url(#gb)"/>
-    <circle cx="200" cy="190" r="62" fill="url(#gm)"/>
-    <circle cx="200" cy="104" r="47" fill="url(#gh)"/>
-    ${has(2) ? `<g fill="#24304a"><circle cx="200" cy="168" r="6"/><circle cx="200" cy="194" r="6"/><circle cx="200" cy="220" r="6"/></g>` : ""}
-    ${has(3) ? `<g><ellipse cx="200" cy="142" rx="54" ry="15" fill="#e8394a"/><rect x="214" y="140" width="22" height="58" rx="7" fill="#e8394a"/>
-      <rect x="214" y="156" width="22" height="5" fill="#fff"/><rect x="214" y="174" width="22" height="5" fill="#fff"/></g>` : ""}
-    <g fill="#1b2236"><circle cx="184" cy="96" r="5.6"/><circle cx="216" cy="96" r="5.6"/>
-      ${[0,1,2,3,4].map(i => { const a = Math.PI * (.25 + .5 * i / 4); return `<circle cx="${200 + Math.cos(a) * 22}" cy="${107 + Math.sin(a) * 14}" r="3.1"/>`; }).join("")}</g>
-    <circle cx="172" cy="112" r="8" fill="#ff7b8a" opacity=".35"/><circle cx="228" cy="112" r="8" fill="#ff7b8a" opacity=".35"/>
-    ${has(2) ? `<path d="M199 98 L240 106 L199 113 Z" fill="#ff8a1f"/>` : ""}
-    ${has(3) ? `<g fill="#1c2233"><rect x="152" y="58" width="96" height="11" rx="5"/><rect x="170" y="8" width="60" height="56" rx="7"/></g>
-      <rect x="170" y="48" width="60" height="10" fill="#e8394a"/>` : ""}
-    ${S && S.newYear !== null && S.newYear !== undefined && !has(3) ? `<g><path d="M156 74 Q160 30 206 28 Q246 30 248 74 Z" fill="#e8394a"/>
-      <path d="M206 28 Q252 20 266 54" fill="none" stroke="#e8394a" stroke-width="14" stroke-linecap="round"/>
-      <circle cx="268" cy="58" r="11" fill="#fff"/><rect x="150" y="66" width="104" height="16" rx="8" fill="#fff"/></g>` : ""}
-    ${has(5) ? `<path d="M168 4 L168 -26 L184 -10 L200 -34 L216 -10 L232 -26 L232 4 Z" fill="#ffcf3f" stroke="#f29c1f" stroke-width="2"/>` : ""}`;
+// takrorlanadigan "tasodif" — har chizishda bir xil chiqadi
+const prng = seed => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+function snowDefs(x) {
+  return `
+  <radialGradient id="ball${x}" cx="50%" cy="50%" fx="34%" fy="27%" r="62%">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".42" stop-color="#f5f9fe"/>
+    <stop offset=".78" stop-color="#d6e3f4"/><stop offset="1" stop-color="#9fb7da"/></radialGradient>
+  <radialGradient id="bounce${x}" cx="50%" cy="100%" r="60%"><stop offset="0" stop-color="#cfe4ff" stop-opacity=".55"/><stop offset="1" stop-color="#cfe4ff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="ao${x}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#6e8cb8" stop-opacity=".55"/><stop offset="1" stop-color="#6e8cb8" stop-opacity="0"/></radialGradient>
+  <radialGradient id="shadow${x}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#2b4a80" stop-opacity=".38"/><stop offset="1" stop-color="#2b4a80" stop-opacity="0"/></radialGradient>
+  <linearGradient id="carrot${x}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb04a"/><stop offset=".55" stop-color="#f47a12"/><stop offset="1" stop-color="#c75608"/></linearGradient>
+  <linearGradient id="wood${x}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b5233"/><stop offset="1" stop-color="#4a2f1b"/></linearGradient>
+  <linearGradient id="scarf${x}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a68"/><stop offset=".6" stop-color="#e2303f"/><stop offset="1" stop-color="#a81c2a"/></linearGradient>
+  <linearGradient id="hat${x}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0f131c"/><stop offset=".35" stop-color="#3a4257"/><stop offset=".55" stop-color="#232a3a"/><stop offset="1" stop-color="#0c0f16"/></linearGradient>
+  <linearGradient id="santa${x}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5262"/><stop offset=".6" stop-color="#d9263a"/><stop offset="1" stop-color="#9d1424"/></linearGradient>
+  <linearGradient id="gold${x}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".5" stop-color="#ffc93c"/><stop offset="1" stop-color="#d98d0c"/></linearGradient>
+  <linearGradient id="wall${x}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e6f0fc"/><stop offset="1" stop-color="#b9cdea"/></linearGradient>
+  <linearGradient id="roof${x}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fd0ff"/><stop offset=".55" stop-color="#3f93de"/><stop offset="1" stop-color="#2a6cb3"/></linearGradient>
+  <radialGradient id="glow${x}" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3b0"/><stop offset=".6" stop-color="#ffd166"/><stop offset="1" stop-color="#f2a73a"/></radialGradient>
+  <radialGradient id="snowGround${x}" cx="50%" cy="20%" r="80%"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#eaf2fc"/><stop offset="1" stop-color="#c8d9f0"/></radialGradient>`;
+}
+// bitta qor shari: soya, yorug'lik, mayda qor donachalari
+function ball(cx, cy, r, x, seed) {
+  const rnd = prng(seed);
+  let specks = "";
+  for (let i = 0; i < Math.round(r / 4); i++) {
+    const a = rnd() * 6.283, d = Math.sqrt(rnd()) * r * .88;
+    specks += `<circle cx="${(cx + Math.cos(a) * d).toFixed(1)}" cy="${(cy + Math.sin(a) * d).toFixed(1)}" r="${(.6 + rnd() * 1.4).toFixed(1)}" fill="${rnd() < .6 ? "#bfd1ea" : "#ffffff"}" opacity="${(.35 + rnd() * .4).toFixed(2)}"/>`;
   }
-  const castle = has(4) ? `<g transform="translate(300 386) scale(.62)" fill="#eef5ff">
-     <rect x="-130" y="-170" width="60" height="170"/><rect x="70" y="-170" width="60" height="170"/>
-     <rect x="-70" y="-120" width="140" height="120"/><rect x="-40" y="-230" width="80" height="230"/>
-     ${[-130,-106,-82,70,94,118].map(x => `<rect x="${x}" y="-186" width="12" height="16"/>`).join("")}
-     ${[-40,-14,12,28].map(x => `<rect x="${x}" y="-246" width="12" height="16"/>`).join("")}
-     <path d="M-22 0 V-40 A22 22 0 0 1 22 -40 V0 Z" fill="#5b7fb6"/>
-     <path d="M0 -246 V-300" stroke="#e8394a" stroke-width="5"/><path d="M0 -300 L36 -288 L0 -276 Z" fill="#e8394a"/></g>` : "";
-  const sparkles = has(5) ? Array.from({ length: 14 }, (_, i) => `<circle cx="${30 + (i * 97) % 340}" cy="${40 + (i * 53) % 260}" r="${2 + i % 3}" fill="#ffd34a"><animate attributeName="opacity" values="0;1;0" dur="${1.4 + (i % 4) * .4}s" repeatCount="indefinite" begin="${i * .17}s"/></circle>`).join("") : "";
-  const manX = has(4) ? -55 : 0;
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#ball${x})"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#bounce${x})"/>${specks}
+    <path d="M${cx - r * .62} ${cy - r * .5} A${r * .8} ${r * .8} 0 0 1 ${cx + r * .1} ${cy - r * .86}" fill="none" stroke="#fff" stroke-width="${(r * .07).toFixed(1)}" stroke-linecap="round" opacity=".75"/>`;
+}
+function coal(cx, cy, r, seed) {
+  const rnd = prng(seed);
+  const pts = Array.from({ length: 7 }, (_, i) => { const a = i / 7 * 6.283, rr = r * (.75 + rnd() * .4); return `${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)}`; }).join(" ");
+  return `<polygon points="${pts}" fill="#171c28"/><ellipse cx="${(cx - r * .3).toFixed(1)}" cy="${(cy - r * .35).toFixed(1)}" rx="${(r * .32).toFixed(1)}" ry="${(r * .2).toFixed(1)}" fill="#6b7790" opacity=".8"/>`;
+}
+function arms(x) {
+  const branch = (d, w) => `<path d="${d}" fill="none" stroke="url(#wood${x})" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return branch("M148 198 Q118 176 88 150", 7) + branch("M110 168 Q100 150 102 132", 4) + branch("M96 156 Q80 152 70 140", 3.5)
+    + branch("M88 150 Q82 140 84 130", 3) + branch("M252 196 Q284 178 314 158", 7) + branch("M290 172 Q302 154 300 136", 4)
+    + branch("M306 163 Q322 160 332 148", 3.5) + branch("M314 158 Q322 150 322 140", 3);
+}
+function scarf(x) {
+  let knit = "";
+  for (let i = 0; i < 9; i++) { const xx = 152 + i * 12; knit += `<path d="M${xx} 136 Q${xx + 4} 142 ${xx} 150" stroke="#ff8f99" stroke-width="2" fill="none" opacity=".6"/>`; }
+  let fringe = "";
+  for (let i = 0; i < 5; i++) fringe += `<path d="M${218 + i * 5} 204 L${217 + i * 5} 214" stroke="#c42536" stroke-width="2.5" stroke-linecap="round"/>`;
+  return `<ellipse cx="200" cy="152" rx="52" ry="11" fill="url(#ao${x})"/>
+    <path d="M146 140 Q200 158 254 140 L256 152 Q200 172 144 152 Z" fill="url(#scarf${x})"/>${knit}
+    <path d="M150 146 Q200 162 250 146" stroke="#fff" stroke-width="4" fill="none" opacity=".85"/>
+    <path d="M212 148 Q222 176 216 204 L240 204 Q240 176 232 150 Z" fill="url(#scarf${x})"/>
+    <path d="M216 170 L236 170 M215 186 L238 186" stroke="#fff" stroke-width="4" opacity=".85"/>${fringe}`;
+}
+function topHat(x) {
+  return `<ellipse cx="200" cy="64" rx="52" ry="11" fill="#0a0d14"/><ellipse cx="200" cy="61" rx="50" ry="9" fill="url(#hat${x})"/>
+    <path d="M170 60 L172 12 Q200 4 228 12 L230 60 Q200 66 170 60 Z" fill="url(#hat${x})"/>
+    <ellipse cx="200" cy="12" rx="28" ry="6" fill="#2b3245"/>
+    <path d="M171 46 Q200 52 229 46 L230 57 Q200 63 170 57 Z" fill="#d6283a"/>
+    <path d="M180 18 L180 44" stroke="#5a647d" stroke-width="3" opacity=".7" stroke-linecap="round"/>`;
+}
+function santaHat(x) {
+  let fluff = "";
+  for (let i = 0; i < 11; i++) fluff += `<circle cx="${152 + i * 9.6}" cy="${74 + (i % 2) * 3}" r="${8 + (i % 3)}" fill="#fff"/>`;
+  return `<path d="M156 74 Q156 34 200 26 Q238 22 254 50 Q264 70 248 74 Z" fill="url(#santa${x})"/>
+    <path d="M206 28 Q248 14 270 44 Q276 56 268 62" fill="none" stroke="url(#santa${x})" stroke-width="15" stroke-linecap="round"/>
+    <path d="M176 40 Q190 32 206 32" stroke="#ff8a96" stroke-width="3" fill="none" opacity=".7"/>
+    <g fill="#e9eff7">${fluff}</g><g fill="#fff">${fluff}</g>
+    <circle cx="270" cy="64" r="12" fill="#fff"/><circle cx="262" cy="60" r="6" fill="#fff"/><circle cx="276" cy="70" r="6" fill="#eef3fa"/>`;
+}
+function crown(x) {
+  return `<path d="M166 6 L166 -24 L183 -8 L200 -34 L217 -8 L234 -24 L234 6 Z" fill="url(#gold${x})" stroke="#c9810a" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="200" cy="-8" r="5" fill="#e8394a"/><circle cx="178" cy="-2" r="4" fill="#2ea6f2"/><circle cx="222" cy="-2" r="4" fill="#3ddc97"/>`;
+}
+function palace(x, big) {
+  // muz saroyi: devorlar, konus tomli minoralar, yoniq derazalar, muz sumalaklar, bayroq
+  const tower = (tx, w, h, roof) => `<rect x="${tx - w / 2}" y="${-h}" width="${w}" height="${h}" fill="url(#wall${x})"/>
+    ${[...Array(Math.max(1, Math.floor(h / 70)))].map((_, i) => `<rect x="${tx - 7}" y="${-h + 34 + i * 60}" width="14" height="22" rx="7" fill="url(#glow${x})"/>`).join("")}
+    <path d="M${tx - w / 2 - 8} ${-h} L${tx} ${-h - roof} L${tx + w / 2 + 8} ${-h} Z" fill="url(#roof${x})"/>
+    <path d="M${tx} ${-h - roof} L${tx} ${-h - roof - 22}" stroke="#d6283a" stroke-width="3"/>
+    <path d="M${tx} ${-h - roof - 22} L${tx + 18} ${-h - roof - 16} L${tx} ${-h - roof - 10} Z" fill="#e8394a"/>
+    ${[...Array(4)].map((_, i) => `<path d="M${tx - w / 2 + 4 + i * (w - 8) / 3} ${-h} l3 ${8 + (i % 2) * 6} l3 ${-8 - (i % 2) * 6} Z" fill="#dff1ff"/>`).join("")}`;
+  const wall = (x0, w, h) => `<rect x="${x0}" y="${-h}" width="${w}" height="${h}" fill="url(#wall${x})"/>
+    ${[...Array(Math.floor(w / 18))].map((_, i) => `<rect x="${x0 + i * 18}" y="${-h - 12}" width="11" height="12" fill="#eef5ff"/>`).join("")}`;
+  const s = big ? .78 : .62;
+  return `<g transform="translate(300 388) scale(${s})">
+    <ellipse cx="0" cy="4" rx="190" ry="20" fill="url(#shadow${x})"/>
+    ${wall(-120, 240, 110)}
+    ${tower(-118, 52, 190, 70)}${tower(118, 52, 190, 70)}
+    ${big ? tower(-62, 44, 230, 60) + tower(62, 44, 230, 60) : ""}
+    ${tower(0, 70, big ? 290 : 250, 90)}
+    <path d="M-26 0 V-46 A26 26 0 0 1 26 -46 V0 Z" fill="#3f6fb0"/><path d="M-20 0 V-44 A20 20 0 0 1 20 -44 V0 Z" fill="url(#glow${x})" opacity=".85"/>
+    <rect x="-120" y="-6" width="240" height="8" fill="#ffffff" opacity=".8"/></g>`;
+}
+function scene(st, x = "") {
+  const stage = st.stage;
+  const scale = SCALES[stage] * (1 + .07 * (st.progress || 0));
+  const has = k => stage >= k;
   const ny = st.newYear !== null && st.newYear !== undefined;
-  const xtree = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="2" rx="34" ry="6" fill="#0a1d48" opacity=".18"/>
-    <rect x="-5" y="-18" width="10" height="18" fill="#7a4a2a"/><polygon points="0,-118 30,-62 -30,-62" fill="#1f6b4a"/><polygon points="0,-90 40,-16 -40,-16" fill="#1f6b4a"/>
+  let man;
+  if (stage === 0) {
+    man = `<ellipse cx="200" cy="384" rx="78" ry="12" fill="url(#shadow${x})"/>${ball(200, 320, 64, x, 7)}
+      <path d="M150 352 Q200 372 250 352" fill="none" stroke="#c4d5ec" stroke-width="5" opacity=".6"/>`;
+  } else {
+    man = `<ellipse cx="200" cy="386" rx="120" ry="16" fill="url(#shadow${x})"/>
+      ${has(2) ? arms(x) : ""}
+      ${ball(200, 300, 86, x, 11)}
+      <ellipse cx="200" cy="236" rx="56" ry="12" fill="url(#ao${x})"/>
+      ${ball(200, 190, 62, x, 23)}
+      <ellipse cx="200" cy="146" rx="40" ry="9" fill="url(#ao${x})"/>
+      ${ball(200, 104, 47, x, 31)}
+      ${has(2) ? coal(200, 170, 6.5, 3) + coal(200, 196, 6.5, 5) + coal(200, 222, 6.5, 9) + coal(200, 270, 7.5, 13) + coal(200, 300, 7.5, 17) : ""}
+      ${has(3) ? scarf(x) : ""}
+      ${coal(183, 95, 6.2, 41)}${coal(217, 95, 6.2, 43)}
+      ${[0, 1, 2, 3, 4].map(i => { const a = Math.PI * (.25 + .5 * i / 4); return coal(200 + Math.cos(a) * 22, 108 + Math.sin(a) * 14, 3.4, 50 + i); }).join("")}
+      <ellipse cx="171" cy="112" rx="9" ry="6" fill="#ff7b8a" opacity=".32"/><ellipse cx="229" cy="112" rx="9" ry="6" fill="#ff7b8a" opacity=".32"/>
+      ${has(2) || stage === 1 ? `<path d="M199 97 Q222 99 246 107 Q222 111 199 114 Q194 105 199 97 Z" fill="url(#carrot${x})"/>
+        <path d="M210 100 L212 110 M222 102 L223 110 M233 104 L233 109" stroke="#b8500a" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>` : ""}
+      ${has(3) ? topHat(x) : ny ? santaHat(x) : ""}
+      ${has(5) ? crown(x) : ""}`;
+  }
+  const sparkles = has(5) ? Array.from({ length: 16 }, (_, i) => `<g transform="translate(${30 + (i * 97) % 340} ${30 + (i * 53) % 250})"><path d="M0 -6 L1.5 -1.5 L6 0 L1.5 1.5 L0 6 L-1.5 1.5 L-6 0 L-1.5 -1.5 Z" fill="#ffe27a"><animate attributeName="opacity" values="0;1;0" dur="${1.6 + (i % 4) * .5}s" repeatCount="indefinite" begin="${i * .19}s"/></path></g>`).join("") : "";
+  const manX = has(4) ? -55 : 0;
+  const xtree = (tx, ty, s) => `<g transform="translate(${tx} ${ty}) scale(${s})"><ellipse cx="0" cy="2" rx="36" ry="7" fill="url(#shadow${x})"/>
+    <rect x="-5" y="-18" width="10" height="18" fill="#6b4226"/><polygon points="0,-118 30,-62 -30,-62" fill="#1d6446"/><polygon points="0,-90 40,-16 -40,-16" fill="#1d6446"/>
     <polygon points="0,-118 30,-62 0,-62" fill="#2a8a5e"/><polygon points="0,-90 40,-16 0,-16" fill="#2a8a5e"/>
-    <polygon points="0,-132 4,-122 14,-122 6,-116 9,-106 0,-112 -9,-106 -6,-116 -14,-122 -4,-122" fill="#ffd166"/>
-    <circle cx="-12" cy="-74" r="4" fill="#ff5a5f"/><circle cx="12" cy="-84" r="4" fill="#5ab4ff"/><circle cx="-20" cy="-30" r="4" fill="#ffd166"/>
-    <circle cx="18" cy="-36" r="4" fill="#ff5a5f"/><circle cx="0" cy="-52" r="4" fill="#3ddc97"/></g>`;
+    <path d="M-28 -66 Q0 -54 28 -66 L30 -62 Q0 -50 -30 -62 Z M-38 -20 Q0 -6 38 -20 L40 -16 Q0 -2 -40 -16 Z" fill="#f4f9ff"/>
+    <polygon points="0,-132 4,-122 14,-122 6,-116 9,-106 0,-112 -9,-106 -6,-116 -14,-122 -4,-122" fill="url(#gold${x})"/>
+    <circle cx="-12" cy="-80" r="4" fill="#ff5a5f"/><circle cx="12" cy="-88" r="4" fill="#5ab4ff"/><circle cx="-20" cy="-34" r="4" fill="#ffd166"/>
+    <circle cx="18" cy="-40" r="4" fill="#ff5a5f"/><circle cx="0" cy="-56" r="4" fill="#3ddc97"/></g>`;
   const trees = ny ? xtree(44, 418, .9) + (has(4) ? "" : xtree(360, 412, .75)) : "";
-  return `<defs>${BALL("gb")}${BALL("gm")}${BALL("gh")}</defs>
-    <ellipse cx="200" cy="470" rx="330" ry="110" fill="#dce9f8"/><ellipse cx="160" cy="500" rx="300" ry="110" fill="#f4f9ff"/>
-    ${trees}${castle}${sparkles}
-    <g transform="translate(${manX} 0)"><g id="manScale" style="transform:scale(${scale.toFixed(3)})"><g id="man" class="idle">${man}</g></g></g>`;
+  return `<defs>${snowDefs(x)}</defs>
+    <ellipse cx="200" cy="470" rx="330" ry="110" fill="#d4e3f6"/><ellipse cx="160" cy="500" rx="300" ry="110" fill="url(#snowGround${x})"/>
+    <ellipse cx="270" cy="410" rx="60" ry="10" fill="#ffffff" opacity=".7"/><ellipse cx="90" cy="420" rx="46" ry="8" fill="#ffffff" opacity=".6"/>
+    ${trees}${has(4) ? palace(x, has(5)) : ""}${sparkles}
+    <g transform="translate(${manX} 0)"><g id="manScale${x}" style="transform:scale(${scale.toFixed(3)})"><g id="man${x}" class="idle">${man}</g></g></g>`;
 }
 
 /* ---------- holatni chizish ---------- */
@@ -933,7 +1130,7 @@ $("donGo").onclick = () => {
 };
 document.querySelectorAll("[data-lang]").forEach(b => b.onclick = async () => {
   if (b.dataset.lang === LANG) return;
-  LANG = b.dataset.lang; applyStatic(); haptic("selectionChanged");
+  LANG = b.dataset.lang; applyStatic(); renderMusicBtn(); haptic("selectionChanged");
   try { await api("lang", { lang: LANG }); } catch (e) {}
   await load(); fillRules();
 });
@@ -955,7 +1152,7 @@ async function load() {
   try {
     const st = await api("state");
     if (st.lang && st.lang !== LANG) { LANG = st.lang; applyStatic(); }
-    render(st, { force: true }); $("loading").style.display = "none";
+    render(st, { force: true }); hideIntro();
   }
   catch (e) { fail(e); }
 }
@@ -1754,6 +1951,159 @@ async function sledTop() {
 }
 $("sX").onclick = closeSled;
 document.addEventListener("visibilitychange", () => { lastT = 0; });
+/* ---------- fon musiqasi: o'zimiz yaratgan tinch qishki kuy (WebAudio, tashqi fayl yo'q) ---------- */
+const MUSIC = { on: true, timer: null, master: null, delay: null, next: 0, bar: 0 };
+try { MUSIC.on = localStorage.getItem("qo_music") !== "0"; } catch (e) {}
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
+// akkordlar: Cmaj7 · Am7 · Fmaj7 · G6 — har biri bitta takt
+const CHORDS = [[48, 60, 64, 67, 71], [45, 57, 60, 64, 67], [41, 57, 60, 64, 69], [43, 55, 59, 62, 64]];
+const BELLS = [[76, 79, 83, 79, 76, 72, null, 74], [72, 76, 79, 76, 72, 69, null, 71],
+               [69, 72, 76, 81, 79, 76, null, 72], [71, 74, 79, 76, 74, 71, 74, null]];
+function musicCtx() {
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  if (!MUSIC.master) {
+    MUSIC.master = actx.createGain(); MUSIC.master.gain.value = 0; MUSIC.master.connect(actx.destination);
+    MUSIC.delay = actx.createDelay(1); MUSIC.delay.delayTime.value = .42;
+    const fb = actx.createGain(); fb.gain.value = .32; const wet = actx.createGain(); wet.gain.value = .35;
+    MUSIC.delay.connect(fb); fb.connect(MUSIC.delay); MUSIC.delay.connect(wet); wet.connect(MUSIC.master);
+  }
+  return actx;
+}
+function pad(t, notes, dur) {
+  const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 900; lp.connect(MUSIC.master);
+  notes.forEach((n, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = i === 0 ? "sine" : "triangle"; o.frequency.value = NOTE(n); o.detune.value = (i % 2 ? 6 : -6);
+    const v = i === 0 ? .32 : .09;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 1.1); g.gain.setValueAtTime(v, t + dur - .6);
+    g.gain.linearRampToValueAtTime(0, t + dur + .9);
+    o.connect(g); g.connect(lp); o.start(t); o.stop(t + dur + 1);
+  });
+}
+function bell(t, n) {
+  [1, 2.01, 3.98].forEach((h, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = "sine"; o.frequency.value = NOTE(n) * h;
+    const v = [.16, .05, .02][i];
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.0005, t + 1.6 - i * .4);
+    o.connect(g); g.connect(MUSIC.master); g.connect(MUSIC.delay); o.start(t); o.stop(t + 1.7);
+  });
+}
+function musicTick() {
+  const beat = 60 / 72, barLen = beat * 4;
+  while (MUSIC.next < actx.currentTime + 1.2) {
+    const k = MUSIC.bar % 4, t = MUSIC.next;
+    pad(t, CHORDS[k], barLen);
+    // har ikkinchi aylanishda qo'ng'iroqchalar kuyi, oraliqda — siyrakroq
+    const mel = BELLS[k], sparse = Math.floor(MUSIC.bar / 4) % 2 === 1;
+    mel.forEach((n, i) => { if (n !== null && (!sparse || i % 2 === 0)) bell(t + i * beat / 2, n); });
+    MUSIC.next += barLen; MUSIC.bar++;
+  }
+}
+function musicStart() {
+  if (!MUSIC.on || !soundOn || MUSIC.timer || document.hidden) return;
+  try {
+    const c = musicCtx(); if (c.state === "suspended") c.resume();
+    MUSIC.master.gain.cancelScheduledValues(c.currentTime);
+    MUSIC.master.gain.setValueAtTime(MUSIC.master.gain.value, c.currentTime);
+    MUSIC.master.gain.linearRampToValueAtTime(.055, c.currentTime + 3);
+    MUSIC.next = Math.max(MUSIC.next, c.currentTime + .1);
+    musicTick(); MUSIC.timer = setInterval(musicTick, 250);
+  } catch (e) {}
+}
+function musicStop() {
+  if (!MUSIC.timer) return;
+  clearInterval(MUSIC.timer); MUSIC.timer = null;
+  try { MUSIC.master.gain.cancelScheduledValues(actx.currentTime); MUSIC.master.gain.setValueAtTime(MUSIC.master.gain.value, actx.currentTime);
+        MUSIC.master.gain.linearRampToValueAtTime(0, actx.currentTime + .8); } catch (e) {}
+  MUSIC.next = 0;
+}
+// brauzer ovozni faqat birinchi bosishdan keyin ruxsat beradi
+addEventListener("pointerdown", () => musicStart(), { once: true, capture: true });
+document.addEventListener("visibilitychange", () => document.hidden ? musicStop() : musicStart());
+function renderMusicBtn() { const b = $("musicBtn"); if (b) { b.textContent = MUSIC.on ? t("musicOn") : t("musicOff"); b.classList.toggle("on", MUSIC.on); } }
+$("musicBtn").onclick = () => {
+  MUSIC.on = !MUSIC.on; try { localStorage.setItem("qo_music", MUSIC.on ? "1" : "0"); } catch (e) {}
+  MUSIC.on ? musicStart() : musicStop(); renderMusicBtn(); haptic("selectionChanged");
+};
+
+/* ---------- kirish animatsiyasi ---------- */
+const INTRO = { t0: Date.now(), min: 2300 };
+try { const d = new Date().toDateString(); if (localStorage.getItem("qo_intro") === d) INTRO.min = 900; localStorage.setItem("qo_intro", d); } catch (e) {}
+if (INTRO.min < 2000) $("loading").classList.add("fast");
+let introDone = false;
+function hideIntro() {
+  if (introDone) return;
+  const left = Math.max(0, INTRO.min - (Date.now() - INTRO.t0));
+  setTimeout(() => {
+    if (introDone) return; introDone = true;
+    const el = $("loading"); el.classList.add("out");
+    setTimeout(() => { el.style.display = "none"; el.classList.remove("out"); }, 520);
+    $("app").classList.add("enter");
+  }, left);
+}
+$("loading").addEventListener("click", () => { if (S) { INTRO.min = 0; hideIntro(); } });
+
+/* ---------- qor saroyini (sahnani) kattalashtirib ko'rish ---------- */
+const Z = { k: 1, x: 0, y: 0, pts: new Map(), start: null, stage: 0, lastTap: 0 };
+function zApply(anim) {
+  const wrap = $("zWrap"), box = $("zStage").getBoundingClientRect();
+  const maxX = (box.width * (Z.k - 1)) / 2, maxY = (box.height * (Z.k - 1)) / 2;
+  Z.x = Math.max(-maxX, Math.min(maxX, Z.x)); Z.y = Math.max(-maxY, Math.min(maxY, Z.y));
+  wrap.style.transition = anim ? "transform .35s cubic-bezier(.2,.9,.3,1)" : "none";
+  wrap.style.transform = `translate(${Z.x}px, ${Z.y}px) scale(${Z.k})`;
+}
+function zZoomAt(k, cxp, cyp, anim) {
+  const box = $("zStage").getBoundingClientRect();
+  const px = cxp - box.left - box.width / 2, py = cyp - box.top - box.height / 2;
+  const nk = Math.max(1, Math.min(5, k));
+  Z.x = px - (px - Z.x) * (nk / Z.k); Z.y = py - (py - Z.y) * (nk / Z.k); Z.k = nk; zApply(anim);
+}
+function zShow(stage) {
+  Z.stage = stage;
+  const st = { stage, progress: stage === S.stage ? S.progress : 0, newYear: S.newYear };
+  $("zSvg").innerHTML = scene(st, "z");
+  const locked = stage > S.stage, info = S.stages[stage];
+  $("zTitle").textContent = info ? info.name : "";
+  $("zLock").hidden = !locked; $("zLock").textContent = locked ? t("zLocked", info.kg) : "";
+  $("zStage").classList.toggle("locked", locked);
+  document.querySelectorAll("#zThumbs button").forEach((b, i) => b.classList.toggle("on", i === stage));
+  Z.k = 1; Z.x = Z.y = 0; zApply(true);
+}
+function openZoom(stage) {
+  haptic("impactOccurred", "light"); tone(880, .1, "sine", .05);
+  $("zThumbs").innerHTML = S.stages.map((s, i) => `<button aria-label="${esc(s.name)}" class="${i > S.stage ? "lk" : ""}">
+      <svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet">${scene({ stage: i, progress: 0, newYear: S.newYear }, "t" + i)}</svg>
+      <span>${i > S.stage ? "🔒 " : ""}${esc(s.name)}</span></button>`).join("");
+  document.querySelectorAll("#zThumbs button").forEach((b, i) => b.onclick = () => { haptic("selectionChanged"); zShow(i); });
+  $("zoom").classList.add("on"); zShow(stage ?? S.stage);
+}
+$("zX").onclick = () => { $("zoom").classList.remove("on"); haptic("selectionChanged"); };
+$("zPlus").onclick = () => { const b = $("zStage").getBoundingClientRect(); zZoomAt(Z.k * 1.6, b.left + b.width / 2, b.top + b.height / 2, true); };
+$("zMinus").onclick = () => { const b = $("zStage").getBoundingClientRect(); zZoomAt(Z.k / 1.6, b.left + b.width / 2, b.top + b.height / 2, true); };
+$("zReset").onclick = () => { Z.k = 1; Z.x = Z.y = 0; zApply(true); };
+const zs = $("zStage");
+zs.addEventListener("pointerdown", e => {
+  zs.setPointerCapture(e.pointerId); Z.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const now = Date.now();
+  if (Z.pts.size === 1 && now - Z.lastTap < 300) zZoomAt(Z.k > 1.2 ? 1 : 2.6, e.clientX, e.clientY, true);
+  Z.lastTap = now; Z.start = null;
+});
+zs.addEventListener("pointermove", e => {
+  if (!Z.pts.has(e.pointerId)) return;
+  const prev = Z.pts.get(e.pointerId); Z.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (Z.pts.size === 1) { Z.x += e.clientX - prev.x; Z.y += e.clientY - prev.y; zApply(false); return; }
+  const [a, b] = [...Z.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  if (!Z.start) Z.start = { d, k: Z.k };
+  zZoomAt(Z.start.k * d / Z.start.d, mx, my, false);
+});
+const zUp = e => { Z.pts.delete(e.pointerId); if (Z.pts.size < 2) Z.start = null; };
+zs.addEventListener("pointerup", zUp); zs.addEventListener("pointercancel", zUp);
+zs.addEventListener("wheel", e => { e.preventDefault(); zZoomAt(Z.k * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY, false); }, { passive: false });
+$("svg").addEventListener("click", () => { if (S) openZoom(); });
+$("zoomBtn").onclick = () => { if (S) openZoom(); };
+
+renderMusicBtn();
 $("sledBtn").onclick = () => { haptic("impactOccurred", "light"); openSled(); };
 
 /* ---------- boshlash ---------- */
