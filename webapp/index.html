@@ -63,7 +63,18 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 /* ---------- pastki panel ---------- */
 .sheet{position:relative;z-index:4;background:var(--cream);color:var(--ink);border-radius:28px 28px 0 0;
   padding:12px 16px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.25)}
-.sheet:before{content:"";display:block;width:42px;height:5px;border-radius:3px;background:#e2d3b5;margin:0 auto 12px}
+.handle{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:120px;height:26px;margin:-10px auto 6px;
+  touch-action:none;-webkit-tap-highlight-color:transparent}
+.handle i{display:block;width:42px;height:5px;border-radius:3px;background:#e2d3b5;transition:background .2s,width .25s}
+.handle svg{width:16px;height:8px;opacity:0;transform:rotate(180deg);transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.3,1.2)}
+.sheet.min .handle svg{opacity:.7;transform:none}
+.sheet.min .handle i{width:30px}
+@media (hover:hover){.handle:hover i{background:#d2bf98}.handle:hover svg{opacity:.7}}
+.sheet{transition:transform .2s ease}
+.fold{display:grid;grid-template-rows:1fr;transition:grid-template-rows .42s cubic-bezier(.2,.9,.3,1),opacity .3s ease,margin .42s}
+.fold>div{min-height:0;overflow:hidden}
+.sheet.min .fold{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.sheet.min .fold.tl{margin-top:-18px}
 .gift{display:flex;align-items:center;gap:11px;width:100%;margin:0 0 12px;padding:9px 12px;border-radius:16px;
   background:#fff1f1;border:2px dashed #ff9aa0;color:var(--ink);text-align:left;font:inherit}
 .gift[hidden]{display:none}
@@ -363,10 +374,14 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     <div class="bar"><i id="bar"></i></div>
   </div>
 
-  <div class="sheet">
+  <div class="sheet" id="sheet">
+    <button class="handle" id="handle" aria-label="Menyu"><i></i><svg viewBox="0 0 16 8" fill="none" stroke="#b9a47c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5L8 1.5 14 6.5"/></svg></button>
+    <div class="fold"><div>
     <div class="today" id="today"></div>
     <button class="gift" id="gift" hidden><span class="gic">🎁</span><span class="gtx"><b id="giftT"></b><span id="giftS"></span></span><span class="gbtn" id="giftB"></span></button>
+    </div></div>
     <button class="big" id="add"><span class="em">❄️</span><span id="addTxt">Qor qoʻshish</span></button>
+    <div class="fold tl"><div>
     <div class="tiles">
       <button class="tile t1" data-open="top"><b>🏆</b><span data-t="tTop">Reyting</span></button>
       <button class="tile t2" data-open="invite"><b><i>🤝<span class="badge" id="invBadge" hidden></span></i></b><span data-t="tInv">Taklif</span></button>
@@ -374,6 +389,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
       <button class="tile t5" id="sledBtn"><b><i>🛷<span class="badge" id="sledBadge" hidden></span></i></b><span data-t="tSled">Chana</span></button>
       <button class="tile t4" id="swap"><b id="swapIc">👥</b><span id="swapTxt">Guruhga</span></button>
     </div>
+    </div></div>
   </div>
 </div>
 
@@ -2104,6 +2120,38 @@ $("svg").addEventListener("click", () => { if (S) openZoom(); });
 $("zoomBtn").onclick = () => { if (S) openZoom(); };
 
 renderMusicBtn();
+/* ---------- pastki menyuni tushirish / chiqarish ---------- */
+const sheetEl = $("sheet");
+function setSheet(min, save = true) {
+  sheetEl.classList.toggle("min", min); sheetEl.style.transform = "";
+  if (save) { try { localStorage.setItem("qo_sheet", min ? "1" : "0"); } catch (e) {} }
+}
+try { if (localStorage.getItem("qo_sheet") === "1") setSheet(true, false); } catch (e) {}
+{
+  let y0 = null, dy = 0, moved = false;
+  const start = e => { y0 = e.clientY; dy = 0; moved = false; };
+  const move = e => {
+    if (y0 === null) return;
+    dy = e.clientY - y0;
+    if (Math.abs(dy) > 6) moved = true;
+    if (moved) sheetEl.style.transform = `translateY(${Math.max(-30, Math.min(80, dy * .5))}px)`;
+  };
+  const end = () => {
+    if (y0 === null) return;
+    const min = sheetEl.classList.contains("min");
+    if (moved) { if (dy > 30 && !min) setSheet(true); else if (dy < -30 && min) setSheet(false); else sheetEl.style.transform = ""; haptic("selectionChanged"); }
+    y0 = null;
+  };
+  const h = $("handle");
+  h.addEventListener("pointerdown", e => { h.setPointerCapture(e.pointerId); start(e); });
+  h.addEventListener("pointermove", move);
+  h.addEventListener("pointerup", end); h.addEventListener("pointercancel", end);
+  h.addEventListener("click", () => { if (!moved) { setSheet(!sheetEl.classList.contains("min")); haptic("impactOccurred", "light"); } moved = false; });
+  // panelning bo'sh joyidan ham surib bo'ladi (tugmalardan emas)
+  sheetEl.addEventListener("touchstart", e => { if (!e.target.closest("button")) start(e.touches[0]); }, { passive: true });
+  sheetEl.addEventListener("touchmove", e => move(e.touches[0]), { passive: true });
+  sheetEl.addEventListener("touchend", end, { passive: true });
+}
 $("sledBtn").onclick = () => { haptic("impactOccurred", "light"); openSled(); };
 
 /* ---------- boshlash ---------- */
