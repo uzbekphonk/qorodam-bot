@@ -495,6 +495,7 @@ def is_admin(user_id: int) -> bool:
 # /post -> barcha postlar ro'yxati (tanlab yuboriladi); /post <nomi> -> to'g'ridan-to'g'ri o'sha post.
 # Har bir post: announcements/<fayl>.html + .png. Yangi post qo'shish: shu ro'yxatning boshiga yozing.
 POSTS = {
+    "oxirgi_kun": "oxirgi_kun",
     "premium": "premium",
     "chana": "chana",
     "instagram": "instagram",
@@ -504,6 +505,7 @@ POSTS = {
     "yangiliklar": "yangiliklar",
 }
 POST_TITLES = {
+    "oxirgi_kun": "⏰ 1 kun qoldi! Har kimga oʻz oʻrni (3 tilda)",
     "premium": "🏆 Konkurs: 1-oʻringa 3 oylik Premium (3 tilda)",
     "chana": "🛷 Yangi oʻyin: Chana poygasi (3 tilda)",
     "instagram": "📸 Instagram'ga obuna · +50 kg",
@@ -537,7 +539,7 @@ def post_parts(name: str = DEFAULT_POST, lang: str | None = None):
             return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[btn]])
         if name == "instagram":
             return photo, caption, ig_keyboard()
-        if name == "premium" and WEBAPP_URL:
+        if name in ("premium", "oxirgi_kun") and WEBAPP_URL:
             return photo, caption, InlineKeyboardMarkup(inline_keyboard=[[webapp_btn(texts.BTN_PLAY)],
                                                                          [webapp_btn(texts.BTN_TOP, "/?open=top")]])
         if name == "chana" and WEBAPP_URL:
@@ -860,6 +862,30 @@ async def cb_staff_del(cb: CallbackQuery):
     await cb.answer("Olib tashlandi")
 
 
+# Matnida {ME} bo'lgan postlar har bir odamga shaxsiy yuboriladi: uning konkursdagi o'rni va 1-o'ringacha qolgan kg.
+class ContestRanking:
+    def __init__(self, kgs: dict, hidden):
+        self.kgs = kgs
+        self.ranked = sorted((kg for uid, kg in kgs.items() if uid not in set(hidden) and kg > 0), reverse=True)
+
+    def line(self, uid: int, lang: str) -> str:
+        kg = self.kgs.get(uid, 0)
+        with texts.use(lang):
+            if kg <= 0 or not self.ranked:
+                return texts.CONTEST_NONE
+            place = 1 + sum(1 for x in self.ranked if x > kg)
+            need = max(0, self.ranked[0] - kg + 1) if place > 1 else 0
+            return texts.contest_me(place, kg, need)
+
+
+async def contest_ranking() -> ContestRanking:
+    return ContestRanking(await db.personal_kgs(), db.hidden)
+
+
+def personalize(caption: str, uid: int, lang: str, ranking) -> str:
+    return caption.replace("{ME}", ranking.line(uid, lang)) if ranking and "{ME}" in caption else caption
+
+
 def posts_keyboard():
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=POST_TITLES.get(k, k), callback_data=f"bc_v:{k}")] for k in POSTS])
@@ -867,6 +893,8 @@ def posts_keyboard():
 
 async def show_post(message: Message, name: str):
     photo, caption, kb = post_parts(name)
+    if "{ME}" in caption:   # namunada admin uchun hisoblangan qator chiqadi
+        caption = personalize(caption, message.chat.id, texts.get_lang(), await contest_ranking())
     await message.answer_photo(BufferedInputFile(photo, "post.png"), caption=caption, reply_markup=kb)
     n = len(await db.all_user_ids())
     confirm = InlineKeyboardMarkup(inline_keyboard=[[
@@ -930,11 +958,13 @@ async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
     stats = {"ok": 0, "blocked": 0, "failed": 0}
     try:
         parts = {lg: post_parts(name, lg) for lg in texts.LANGS}
+        ranking = await contest_ranking() if any("{ME}" in p[1] for p in parts.values()) else None
         langs = await db.user_langs()
         file_ids = {}   # rasm (har til uchun) bir marta yuklanadi, keyin file_id bilan yuboriladi
         for uid in await db.all_user_ids():
             lg = texts.norm(langs.get(uid))
             photo, caption, kb = parts[lg]
+            caption = personalize(caption, uid, lg, ranking)
             for _ in range(3):
                 try:
                     media = file_ids.get(photo) or BufferedInputFile(photo, "post.png")

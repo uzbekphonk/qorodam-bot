@@ -593,6 +593,10 @@ class DB:
                LEFT JOIN users u ON u.user_id=s.chat_id AND s.is_group=0
                WHERE s.kg>0""" + self._hide_snow("s") + """ ORDER BY s.kg DESC, s.chat_id LIMIT ? OFFSET ?""", limit, offset)
 
+    async def personal_kgs(self) -> dict:
+        """Hamma shaxsiy qor odamlar: {user_id: kg} (konkurs posti uchun)."""
+        return {r["chat_id"]: r["kg"] for r in await self._all("SELECT chat_id, kg FROM snowmen WHERE is_group=0")}
+
     async def top_personal(self, limit: int = 10):
         """Faqat shaxsiy qor odamlar (konkurs uchun), yashirinlarsiz."""
         return await self._all(

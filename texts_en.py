@@ -382,3 +382,14 @@ Build one snowman together with your friends.
 
 👥 Invite your friends and build the biggest snowman before the holidays!"""
 BOT_SHORT = "⛄ Build a snowman with friends and race on sleds! Play in private chat and in groups."
+
+
+def contest_me(place: int, kg: int, need: int) -> str:
+    if place == 1:
+        return "🥇 <b>You're in 1st place right now!</b> Rivals are close — hold your spot!"
+    if place <= 10:
+        return f"🔥 <b>You're #{place} right now.</b> Only <b>{need} kg</b> to 1st place!"
+    return f"📍 <b>You're #{place} right now</b> ({kg} kg). <b>{need} kg</b> to 1st place — a lot can change in a day!"
+
+
+CONTEST_NONE = "⛄ <b>You have no snow yet.</b> Start now — the gift box and sled race give kg fast!"

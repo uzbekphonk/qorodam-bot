@@ -548,3 +548,15 @@ Doʻstlaringiz bilan bitta qor odam yasang.
 
 👥 Doʻstlaringizni taklif qiling va bayramgacha eng katta qor odamni yasang!"""
 BOT_SHORT = "⛄ Doʻstlar bilan qor odam yasang, chana poygasida uching! Shaxsiy chatda va guruhda oʻynaladi."
+
+
+# ---------- konkurs: shaxsiy o'rin (postdagi {ME}) ----------
+def contest_me(place: int, kg: int, need: int) -> str:
+    if place == 1:
+        return "🥇 <b>Hozir siz 1-oʻrindasiz!</b> Raqiblar ortingizda — oʻrningizni boy bermang!"
+    if place <= 10:
+        return f"🔥 <b>Siz hozir {place}-oʻrindasiz.</b> 1-oʻringacha atigi <b>{need} kg</b> qoldi!"
+    return f"📍 <b>Siz hozir {place}-oʻrindasiz</b> ({kg} kg). 1-oʻringacha <b>{need} kg</b> — bir kunda koʻp narsa oʻzgaradi!"
+
+
+CONTEST_NONE = "⛄ <b>Sizda hali qor yoʻq.</b> Hoziroq boshlang — sovgʻa qutisi va chana poygasi tez kg beradi!"
