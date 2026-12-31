@@ -205,6 +205,20 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .big-stat b{display:block;font-size:26px;font-weight:900;color:#2c5498}
 .big-stat small{font-weight:800;color:var(--muted);font-size:12px}
 
+/* bayram mushakbozligi */
+#fw{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;display:none}
+#fw.on{display:block}
+#fw.front{z-index:43}
+.greet{position:fixed;inset:0;z-index:42;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:rgba(4,10,30,.92);opacity:0;pointer-events:none;transition:opacity .5s ease}
+.greet.on{opacity:1;pointer-events:auto}
+.gcard{position:relative;width:min(100%,360px);text-align:center;color:#fff;transform:translateY(24px) scale(.92);
+  transition:transform .6s cubic-bezier(.2,.9,.3,1.2)}
+.greet.on .gcard{transform:none}
+.gcard h2{display:block;font-size:35px;line-height:1.12;font-weight:900;margin:14px 0 12px;color:var(--gold);text-wrap:balance}
+.gcard p{font-size:19px;line-height:1.4;font-weight:800;margin:0 0 26px;text-wrap:balance}
+.chip.ny.fwc{background:var(--gold);color:var(--ink);cursor:pointer}
+
 /* natija oynasi */
 .pop{position:fixed;left:50%;top:50%;z-index:41;width:min(86vw,340px);transform:translate(-50%,-50%) scale(.7);opacity:0;
   pointer-events:none;transition:all .35s cubic-bezier(.3,1.5,.5,1);background:var(--cream);color:var(--ink);
@@ -352,6 +366,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 <body>
 <div id="app">
   <canvas id="snow"></canvas>
+  <canvas id="fw" aria-hidden="true"></canvas>
   <svg class="garland" id="garland" hidden aria-hidden="true" viewBox="0 0 400 20" preserveAspectRatio="none"></svg>
   <div class="top">
     <div class="toprow">
@@ -391,6 +406,11 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     </div>
     </div></div>
   </div>
+</div>
+
+<div class="greet" id="greet" role="dialog" aria-labelledby="greetH">
+  <div class="gcard"><h2 id="greetH" data-t="fwTitle"></h2><p data-t="fwText"></p>
+    <button class="btn gold" id="greetX" data-t="fwBtn"></button></div>
 </div>
 
 <div class="backdrop" id="backdrop"></div>
@@ -582,6 +602,7 @@ uz: {
   giftDone: d => d.kind === "chance" ? "Bugun: +1 qoʻshimcha imkoniyat" : `Bugun: +${d.amount} kg`,
   zHint: "Ikki barmoq bilan kattalashtiring, suring yoki ikki marta bosing", zLocked: kg => `🔒 ${kg} kg da ochiladi`,
   musicOn: "🎵 Fon musiqasi: yoqilgan", musicOff: "🎵 Fon musiqasi: oʻchirilgan",
+  fwTitle: "Bayramingiz bilan!", fwText: "Biz bilan boʻlgan barchaga rahmat! ❤️", fwBtn: "⛄ Oʻyinga oʻtish", fwChip: "🎆 Bayramingiz bilan!",
   nyDays: n => `🎄 Yangi yilga ${n} kun`, nyHappy: "🎄 Yangi yil muborak!",
   sTopH: "🏆 Chana rekordlari", sNoRuns: "Hali hech kim poyga qilmagan. Birinchi boʻling!", sJump: "Sakrash!",
 },
@@ -666,6 +687,7 @@ ru: {
   giftDone: d => d.kind === "chance" ? "Сегодня: +1 попытка" : `Сегодня: +${d.amount} кг`,
   zHint: "Увеличивайте двумя пальцами, двигайте или нажмите дважды", zLocked: kg => `🔒 Откроется на ${kg} кг`,
   musicOn: "🎵 Фоновая музыка: включена", musicOff: "🎵 Фоновая музыка: выключена",
+  fwTitle: "С праздником!", fwText: "Спасибо всем, кто был с нами! ❤️", fwBtn: "⛄ К игре", fwChip: "🎆 С праздником!",
   nyDays: n => `🎄 До НГ ${n} дн.`, nyHappy: "🎄 С Новым годом!",
   sTopH: "🏆 Рекорды на санках", sNoRuns: "Ещё никто не катался. Будьте первым!", sJump: "Прыжок!",
 },
@@ -750,6 +772,7 @@ en: {
   giftDone: d => d.kind === "chance" ? "Today: +1 extra add" : `Today: +${d.amount} kg`,
   zHint: "Pinch to zoom, drag to move or double-tap", zLocked: kg => `🔒 Unlocks at ${kg} kg`,
   musicOn: "🎵 Background music: on", musicOff: "🎵 Background music: off",
+  fwTitle: "Happy New Year!", fwText: "Thank you to everyone who has been with us! ❤️", fwBtn: "⛄ To the game", fwChip: "🎆 Happy New Year!",
   nyDays: n => `🎄 ${n} days to New Year`, nyHappy: "🎄 Happy New Year!",
   sTopH: "🏆 Sled records", sNoRuns: "Nobody has raced yet. Be the first!", sJump: "Jump!",
 },
@@ -1068,6 +1091,78 @@ function scene(st, x = "") {
     <g transform="translate(${manX} 0)"><g id="manScale${x}" style="transform:scale(${scale.toFixed(3)})"><g id="man${x}" class="idle">${man}</g></g></g>`;
 }
 
+/* ---------- bayram mushakbozligi (31-dekabr 23:59 — 00:59, vaqtni server beradi) ---------- */
+const FW = { on: false, from: 0, to: 0, shells: [], sparks: [], next: 0, last: 0, raf: 0, shown: false };
+const FWC = ["#ffd45e", "#ff6b81", "#6fd3ff", "#8cf5b5", "#d6a4ff", "#ffffff", "#ffa94d"];
+const fwCalm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+function fwPlan(f) {
+  FW.from = f ? Date.now() + f.startsIn * 1000 : 0; FW.to = f ? Date.now() + f.endsIn * 1000 : 0;
+  fwCheck(true);
+}
+function fwCheck(quiet) {
+  const now = Date.now(), on = !!FW.to && now >= FW.from && now < FW.to;
+  if (on !== FW.on) {
+    FW.on = on; $("fw").classList.toggle("on", on);
+    if (on) { FW.next = 0; FW.last = 0; cancelAnimationFrame(FW.raf); FW.raf = requestAnimationFrame(fwFrame); }
+    else {
+      cancelAnimationFrame(FW.raf); FW.shells = []; FW.sparks = []; greet(false);
+      setTimeout(() => api("state").then(st => render(st)).catch(() => {}), Math.random() * 8000);   // sanoq va sovg'a yangilansin
+    }
+    if (!quiet && S) renderNewYear(S);
+  }
+  // tabrik: kirish animatsiyasi tugagach, har ochilishda bir marta
+  if (FW.on && !FW.shown && $("loading").style.display === "none") { FW.shown = true; greet(true); }
+}
+function greet(on) { $("greet").classList.toggle("on", on); $("fw").classList.toggle("front", on); }
+$("greetX").onclick = () => { greet(false); haptic("impactOccurred", "light"); };
+$("ny").addEventListener("click", () => { if (FW.on) greet(true); });
+setInterval(fwCheck, 500);
+function fwBoom() {
+  if (!soundOn || !actx || actx.state !== "running") return;   // birinchi bosishgacha jim
+  tone(70 + Math.random() * 30, .5, "sine", .09);
+  for (let i = 0; i < 4; i++) tone(1400 + Math.random() * 1600, .06, "triangle", .012, .25 + Math.random() * .5);
+}
+function fwBurst(x, y, col) {
+  const n = fwCalm ? 24 : 72, ring = Math.random() < .3, two = FWC[Math.floor(Math.random() * FWC.length)], v0 = 150 + Math.random() * 120;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + Math.random() * .1, v = v0 * (ring ? 1 : .25 + .75 * Math.sqrt(Math.random()));
+    FW.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0, max: 1.3 + Math.random() * .8, c: i % 3 ? col : two });
+  }
+  fwBoom();
+}
+function fwFrame(ts) {
+  if (!FW.on) return;
+  FW.raf = requestAnimationFrame(fwFrame);
+  const dt = Math.min(.04, (ts - (FW.last || ts)) / 1000); FW.last = ts;
+  const cv = $("fw"), W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1), c = cv.getContext("2d");
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
+  if ($("sled").classList.contains("on")) return;              // poyga paytida telefonni qiynamaymiz
+  if (ts > FW.next && FW.sparks.length < 480) {
+    const y1 = H * (.1 + Math.random() * .3);
+    FW.shells.push({ x: W * (.12 + Math.random() * .76), y: H * .8, y0: H * .8, y1, p: 0, sp: .9 + Math.random() * .3, c: FWC[Math.floor(Math.random() * FWC.length)] });
+    FW.next = ts + (fwCalm ? 2600 : 350 + Math.random() * 600);
+  }
+  c.lineCap = "round"; c.globalCompositeOperation = "lighter";
+  FW.shells = FW.shells.filter(s => {
+    s.p += dt * s.sp; const e = 1 - Math.pow(1 - Math.min(1, s.p), 2); s.y = s.y0 + (s.y1 - s.y0) * e;
+    if (s.p >= 1) { fwBurst(s.x, s.y1, s.c); return false; }
+    c.globalAlpha = .8; c.strokeStyle = s.c; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x, s.y + 26 * (1 - s.p) + 3); c.stroke();
+    return true;
+  });
+  const drag = Math.pow(.28, dt);
+  FW.sparks = FW.sparks.filter(s => {
+    s.life += dt; if (s.life >= s.max) return false;
+    s.vx *= drag; s.vy = s.vy * drag + 42 * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    const k = 1 - s.life / s.max;
+    c.globalAlpha = Math.min(1, k * 1.5); c.strokeStyle = s.c; c.lineWidth = 1 + 2 * k;
+    c.beginPath(); c.moveTo(s.x, s.y); c.lineTo(s.x - s.vx * .09, s.y - s.vy * .09); c.stroke();
+    return true;
+  });
+  c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+}
+
 /* ---------- holatni chizish ---------- */
 const COLORS = ["#ff8a1f", "#e8394a", "#2ea6f2", "#8b5cf6", "#22b37b", "#f2b01f", "#ef5da8"];
 const colorOf = s => COLORS[[...(s || "?")].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
@@ -1077,6 +1172,7 @@ let wait = 0, lastStage = -1;
 
 function render(st, opts = {}) {
   S = st;
+  if (st.fireworks !== undefined) fwPlan(st.fireworks);
   $("title").textContent = st.title;
   if (!opts.keepKg) $("kg").textContent = st.kg;
   $("stage").textContent = st.stageName;
@@ -1215,7 +1311,8 @@ function confetti() {
 function renderNewYear(st) {
   const ny = st.newYear, chip = $("ny"), gl = $("garland");
   chip.hidden = ny === null || ny === undefined;
-  if (!chip.hidden) chip.textContent = ny > 0 ? t("nyDays", ny) : t("nyHappy");
+  if (!chip.hidden) chip.textContent = FW.on ? t("fwChip") : ny > 0 ? t("nyDays", ny) : t("nyHappy");
+  chip.classList.toggle("fwc", FW.on);
   if (!chip.hidden && !gl.dataset.on) {
     const cols = ["#ff5a5f", "#ffd166", "#3ddc97", "#5ab4ff"];
     // ingichka gulchambar: ekranning eng tepasida, chiplarga tegmaydi

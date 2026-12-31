@@ -188,6 +188,7 @@ class Api:
                      "dailyPlays": game.SLED_DAILY_PLAYS, "maxKg": game.SLED_MAX_KG},
             "donate": {"amounts": list(game.DONATE_AMOUNTS), "min": game.DONATE_MIN, "max": game.DONATE_MAX},
             "newYear": game.newyear_info(day),
+            "fireworks": game.fireworks_info(),
             "gift": await self.gift_state(user.id, day) if not ctx["is_group"] else None,
         }
 

@@ -38,6 +38,19 @@ def gift_season(day: date) -> bool:
     return day.month == 12
 
 
+FIREWORKS_SECONDS = 3600        # 31-dekabr 23:59 dan 1-yanvar 00:59 gacha
+
+
+def fireworks_info(now: datetime | None = None):
+    """Bayram mushakbozligi: {"startsIn", "endsIn"} soniyalarda yoki None (bir sutkadan ko'p qolgan / tugagan)."""
+    now = (now or datetime.now(TZ)).astimezone(TZ)
+    year = now.year - 1 if now.month == 1 else now.year
+    s = (datetime(year, 12, 31, 23, 59, tzinfo=TZ) - now).total_seconds()
+    if s > 86400 or s + FIREWORKS_SECONDS <= 0:
+        return None
+    return {"startsIn": max(0, round(s)), "endsIn": round(s + FIREWORKS_SECONDS)}
+
+
 def newyear_info(day: date):
     """Mini App bezaklari uchun: None — mavsum emas; aks holda Yangi yilgacha qolgan kunlar (0 — bayram kunlari)."""
     if day.month == 12:
