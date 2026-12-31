@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS story_joins (joiner_id INTEGER PRIMARY KEY, owner_id 
 CREATE INDEX IF NOT EXISTS story_joins_owner ON story_joins (owner_id, day);
 CREATE TABLE IF NOT EXISTS ig_bonus (user_id INTEGER PRIMARY KEY, day TEXT);
 CREATE TABLE IF NOT EXISTS gifts (user_id INTEGER, day TEXT, kind TEXT, amount INTEGER, PRIMARY KEY (user_id, day));
+CREATE TABLE IF NOT EXISTS auto_sent (key TEXT, user_id INTEGER, PRIMARY KEY (key, user_id));
 CREATE TABLE IF NOT EXISTS sled_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, day TEXT, started REAL,
     done INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, snow INTEGER NOT NULL DEFAULT 0,
@@ -102,6 +103,7 @@ CREATE TABLE IF NOT EXISTS ig_bonus (user_id BIGINT PRIMARY KEY, day TEXT);
 -- yangi yil sovg'a qutisi (kuniga bitta)
 CREATE TABLE IF NOT EXISTS gifts (user_id BIGINT, day TEXT, kind TEXT, amount INTEGER, PRIMARY KEY (user_id, day));
 -- chana poygasi
+CREATE TABLE IF NOT EXISTS auto_sent (key TEXT, user_id BIGINT, PRIMARY KEY (key, user_id));
 CREATE TABLE IF NOT EXISTS sled_runs (
     id BIGSERIAL PRIMARY KEY, user_id BIGINT, day TEXT, started DOUBLE PRECISION,
     done INTEGER NOT NULL DEFAULT 0, score INTEGER NOT NULL DEFAULT 0, snow INTEGER NOT NULL DEFAULT 0,
@@ -372,6 +374,13 @@ class DB:
     async def set_lang(self, user_id: int, lang: str):
         async with self.w() as s:
             await s.run("UPDATE users SET lang=? WHERE user_id=?", lang, user_id)
+
+    # ---------- avtomatik postlar ----------
+    async def claim_auto(self, key: str, user_id: int) -> bool:
+        """Avtomatik post shu odamga birinchi marta ketyaptimi? (qayta ishga tushish yoki ikki nusxada ham takrorlanmaydi)"""
+        async with self.w() as s:
+            return bool(await s.one("INSERT INTO auto_sent(key, user_id) VALUES(?,?) ON CONFLICT DO NOTHING RETURNING user_id",
+                                    key, user_id))
 
     # ---------- yangi yil sovg'a qutisi ----------
     async def gift_opened(self, user_id: int, day: date):

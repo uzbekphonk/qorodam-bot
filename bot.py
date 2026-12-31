@@ -495,6 +495,7 @@ def is_admin(user_id: int) -> bool:
 # /post -> barcha postlar ro'yxati (tanlab yuboriladi); /post <nomi> -> to'g'ridan-to'g'ri o'sha post.
 # Har bir post: announcements/<fayl>.html + .png. Yangi post qo'shish: shu ro'yxatning boshiga yozing.
 POSTS = {
+    "mushak": "mushak",
     "oxirgi_kun": "oxirgi_kun",
     "premium": "premium",
     "chana": "chana",
@@ -505,6 +506,7 @@ POSTS = {
     "yangiliklar": "yangiliklar",
 }
 POST_TITLES = {
+    "mushak": "🎆 Mushakbozlik boshlandi (3 tilda, 23:59 da oʻzi ketadi)",
     "oxirgi_kun": "⏰ 1 kun qoldi! Har kimga oʻz oʻrni (3 tilda)",
     "premium": "🏆 Konkurs: 1-oʻringa 3 oylik Premium (3 tilda)",
     "chana": "🛷 Yangi oʻyin: Chana poygasi (3 tilda)",
@@ -953,8 +955,9 @@ async def cb_bc_go(cb: CallbackQuery):
     asyncio.create_task(broadcast(cb.bot, cb.from_user.id, name))
 
 
-async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
-    """Postni barcha foydalanuvchilarga yuboradi (sekundiga ~20 ta, Telegram cheklovi ichida)."""
+async def broadcast(bot: Bot, admin_id: int | None, name: str = DEFAULT_POST, once: str | None = None) -> dict:
+    """Postni barcha foydalanuvchilarga yuboradi (sekundiga ~20 ta, Telegram cheklovi ichida).
+    once — avtomatik post kaliti: har bir odamga faqat bir marta ketadi."""
     stats = {"ok": 0, "blocked": 0, "failed": 0}
     try:
         parts = {lg: post_parts(name, lg) for lg in texts.LANGS}
@@ -962,6 +965,8 @@ async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
         langs = await db.user_langs()
         file_ids = {}   # rasm (har til uchun) bir marta yuklanadi, keyin file_id bilan yuboriladi
         for uid in await db.all_user_ids():
+            if once and not await db.claim_auto(once, uid):
+                continue
             lg = texts.norm(langs.get(uid))
             photo, caption, kb = parts[lg]
             caption = personalize(caption, uid, lg, ranking)
@@ -984,8 +989,9 @@ async def broadcast(bot: Bot, admin_id: int, name: str = DEFAULT_POST) -> dict:
                         stats["failed"] += 1
                     break
             await asyncio.sleep(0.05)
-        await bot.send_message(admin_id, f"✅ Post yuborildi: <b>{stats['ok']}</b> ta\n"
-                                         f"🚫 Yetib bormadi (bloklagan yoki botni ochmagan): {stats['blocked']} ta\n⚠️ Boshqa xato: {stats['failed']} ta")
+        if admin_id and (not once or any(stats.values())):
+            await bot.send_message(admin_id, f"✅ Post yuborildi: <b>{stats['ok']}</b> ta\n"
+                                             f"🚫 Yetib bormadi (bloklagan yoki botni ochmagan): {stats['blocked']} ta\n⚠️ Boshqa xato: {stats['failed']} ta")
     finally:
         BROADCAST["running"] = False
     return stats
@@ -1207,6 +1213,29 @@ async def remind_loop(bot: Bot, every: int = 60):
         await asyncio.sleep(every)
 
 
+async def fireworks_once(bot: Bot) -> bool:
+    """31-dekabr 23:59 da «mushakbozlik boshlandi» postini hammaga o'zi yuboradi. True — shu gal yuborish tugadi."""
+    fw = game.fireworks_info()
+    if not fw or fw["startsIn"] > 0 or BROADCAST["running"]:
+        return False
+    BROADCAST["running"] = True
+    day = game.today()
+    year = day.year if day.month == 1 else day.year + 1
+    stats = await broadcast(bot, min(admin_ids(), default=None), "mushak", once=f"mushak-{year}")
+    log.info("mushakbozlik posti: %s", stats)
+    return True
+
+
+async def fireworks_loop(bot: Bot, every: int = 5):
+    while True:
+        try:
+            if await fireworks_once(bot):
+                await asyncio.sleep(3700)
+        except Exception:
+            log.exception("mushakbozlik postida xato")
+        await asyncio.sleep(every)
+
+
 async def setup_commands(bot: Bot):
     def cmds(pairs):
         return [BotCommand(command=c, description=d) for c, d in pairs]
@@ -1313,6 +1342,7 @@ async def main():
 
     task = asyncio.create_task(melt_loop(bot))
     task2 = asyncio.create_task(remind_loop(bot))
+    task3 = asyncio.create_task(fireworks_loop(bot))
     runner = None
     try:
         if webhook_mode:
@@ -1336,6 +1366,7 @@ async def main():
     finally:
         task.cancel()
         task2.cancel()
+        task3.cancel()
         if runner:
             await runner.cleanup()
         await db.close()
