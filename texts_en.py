@@ -394,3 +394,8 @@ def contest_me(place: int, kg: int, need: int) -> str:
 
 
 CONTEST_NONE = "⛄ <b>You have no snow yet.</b> Start now — the gift box and sled race give kg fast!"
+
+
+# o'yin yopiq paytdagi xabar
+GAME_CLOSED = "⛄ <b>Thank you for being with us!</b> ❤️\n\nSee you again in December 2027! ❄️"
+GAME_CLOSED_SHORT = "Thank you for being with us! ❤️\nSee you again in December 2027! ❄️"

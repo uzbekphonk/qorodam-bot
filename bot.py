@@ -100,6 +100,46 @@ for _obs in (router.message, router.callback_query, router.pre_checkout_query, r
     _obs.outer_middleware(LangMiddleware())
 
 
+GAME_CMDS = {"start", "qor", "qorodam", "reyting", "yordam", "help", "top", "story", "donat", "donate", "eslatma"}
+FREE_CMDS = {"til", "lang", "language", "язык", "paysupport"}
+
+
+class ClosedMiddleware(BaseMiddleware):
+    """O'yin yopiq bo'lsa (game.CLOSED) hamma so'rovga «rahmat, 2027-dekabrda ko'rishamiz» deb javob beradi.
+    Ishlayveradi: til tanlash, to'lov yordami, allaqachon o'tgan to'lov va admin buyruqlari."""
+    async def __call__(self, handler, event, data):
+        if not game.CLOSED:
+            return await handler(event, data)
+        if isinstance(event, PreCheckoutQuery):
+            return await event.answer(ok=False, error_message=texts.GAME_CLOSED_SHORT)
+        admin = bool(event.from_user and is_admin(event.from_user.id))
+        if isinstance(event, CallbackQuery):
+            d = event.data or ""
+            if d.startswith(("lang:", "lang0:")) or (admin and not d.startswith(("add", "back", "bonus", "don", "help", "ig", "invite", "story", "top"))):
+                return await handler(event, data)
+            return await event.answer(texts.GAME_CLOSED_SHORT, show_alert=True)
+        if isinstance(event, Message):
+            if event.migrate_to_chat_id or event.successful_payment:
+                return await handler(event, data)
+            cmd, _, at = (event.text or "").split(maxsplit=1)[0].partition("@") if (event.text or "").startswith("/") else ("", "", "")
+            cmd = cmd[1:].lower()
+            if cmd in FREE_CMDS or (admin and cmd and cmd not in GAME_CMDS):
+                return await handler(event, data)
+            if is_group(event.chat):      # guruhda faqat o'z buyruqlarimizga javob beramiz
+                if cmd in GAME_CMDS and (not at or at.lower() == (BOT_USERNAME or "").lower()):
+                    await event.answer(texts.GAME_CLOSED)
+                return None
+            u = event.from_user
+            await db.upsert_user(u.id, u.first_name, u.username, game.today())   # qaytganimizda xabar berish uchun
+            await event.answer(texts.GAME_CLOSED)
+            return None
+        return await handler(event, data)
+
+
+for _obs in (router.message, router.callback_query, router.pre_checkout_query):
+    _obs.outer_middleware(ClosedMiddleware())
+
+
 def lang_keyboard(prefix: str = "lang") -> InlineKeyboardMarkup:
     """lang:<til>  yoki  lang0:<yangimi>:<start havolasi>:<til> (birinchi /start)."""
     sep = ":" if prefix.startswith("lang0") else ":"
@@ -181,6 +221,8 @@ async def card_parts(chat_id: int, melted=False):
 
 
 async def send_card(bot: Bot, chat_id: int, melted=False):
+    if game.CLOSED:
+        return await bot.send_message(chat_id, texts.GAME_CLOSED)
     png, cap, grp = await card_parts(chat_id, melted)
     return await bot.send_photo(chat_id, BufferedInputFile(png, "qorodam.png"), caption=cap, reply_markup=keyboard(grp, chat_id))
 
@@ -262,6 +304,9 @@ async def cmd_lang(message: Message):
 
 
 async def continue_start(message: Message, user: User, arg: str, is_new: bool):
+    if game.CLOSED:
+        await send_card(message.bot, message.chat.id)
+        return
     if arg.startswith("q_"):  # do'stdan kelgan viktorina havolasi
         await start_quiz_link(message, arg[2:], is_new, user)
         return
@@ -1030,7 +1075,8 @@ async def on_added(event: ChatMemberUpdated):
     await db.set_active(event.chat.id, True)
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=texts.BTN_SHOW_SNOWMAN, callback_data="back")]])
     try:
-        await event.bot.send_message(event.chat.id, texts.welcome_group(), reply_markup=kb)
+        await event.bot.send_message(event.chat.id, texts.GAME_CLOSED if game.CLOSED else texts.welcome_group(),
+                                     reply_markup=None if game.CLOSED else kb)
     except (TelegramForbiddenError, TelegramBadRequest) as e:
         log.warning("guruhga yozib bo'lmadi: %s", e)
 
@@ -1139,6 +1185,9 @@ async def cb_invite(cb: CallbackQuery):
 # ---------- erish (fon vazifasi) ----------
 async def melt_once(bot: Bot, day=None):
     sent = 0
+    if game.CLOSED:
+        await db.freeze_melt(day or game.today())
+        return 0
     for m in await db.run_melt(day or game.today()):
         if not m["active"] or not game.SNOW_MESSAGES:
             continue
@@ -1168,7 +1217,7 @@ async def melt_loop(bot: Bot, every: int = 300):
 
 async def remind_once(bot: Bot, now=None) -> int:
     """Qor qo'shish vaqti kelganlarga shaxsiy xabar yuboradi (tunda emas). Yuborilganlar sonini qaytaradi."""
-    if not game.SNOW_MESSAGES or game.is_quiet():
+    if game.CLOSED or not game.SNOW_MESSAGES or game.is_quiet():
         return 0
     rows = await db.due_reminders(now)
     if not rows:
@@ -1218,7 +1267,7 @@ async def remind_loop(bot: Bot, every: int = 60):
 async def fireworks_once(bot: Bot) -> bool:
     """31-dekabr 23:59 da «mushakbozlik boshlandi» postini hammaga o'zi yuboradi. True — shu gal yuborish tugadi."""
     fw = game.fireworks_info()
-    if not fw or fw["startsIn"] > 0 or BROADCAST["running"]:
+    if game.CLOSED or not fw or fw["startsIn"] > 0 or BROADCAST["running"]:
         return False
     BROADCAST["running"] = True
     day = game.today()
@@ -1244,19 +1293,27 @@ async def setup_commands(bot: Bot):
 
     for lg, code in (("uz", None), ("ru", "ru"), ("en", "en")):
         m = texts._MODULES[lg]
-        await bot.set_my_commands(cmds(m.COMMANDS_PRIVATE), BotCommandScopeAllPrivateChats(), language_code=code)
-        await bot.set_my_commands(cmds(m.COMMANDS_GROUP), BotCommandScopeAllGroupChats(), language_code=code)
-    private = cmds(texts.texts_uz.COMMANDS_PRIVATE)
+        own = [x for x in m.COMMANDS_PRIVATE if not game.CLOSED or x[0] in FREE_CMDS]
+        await bot.set_my_commands(cmds(own), BotCommandScopeAllPrivateChats(), language_code=code)
+        if game.CLOSED:
+            try:
+                await bot.delete_my_commands(BotCommandScopeAllGroupChats(), language_code=code)
+            except Exception as e:
+                log.warning("guruh buyruqlari o'chirilmadi: %s", e)
+        else:
+            await bot.set_my_commands(cmds(m.COMMANDS_GROUP), BotCommandScopeAllGroupChats(), language_code=code)
+    private = cmds([x for x in texts.texts_uz.COMMANDS_PRIVATE if not game.CLOSED or x[0] in FREE_CMDS])
     # "Bu bot nima qila oladi?" oynasi va profildagi qisqa tavsif — uch tilda (o'zgargandagina yuboriladi)
     for lg, code in (("uz", None), ("ru", "ru"), ("en", "en")):
         m = texts._MODULES[lg]
+        desc, short = (m.GAME_CLOSED_SHORT,) * 2 if game.CLOSED else (m.BOT_DESCRIPTION, m.BOT_SHORT)
         try:
             cur = await bot.get_my_description(language_code=code)
-            if cur.description != m.BOT_DESCRIPTION:
-                await bot.set_my_description(m.BOT_DESCRIPTION, language_code=code)
+            if cur.description != desc:
+                await bot.set_my_description(desc, language_code=code)
             cur = await bot.get_my_short_description(language_code=code)
-            if cur.short_description != m.BOT_SHORT:
-                await bot.set_my_short_description(m.BOT_SHORT, language_code=code)
+            if cur.short_description != short:
+                await bot.set_my_short_description(short, language_code=code)
         except Exception as e:   # tavsif muhim emas — bot baribir ishga tushsin
             log.warning("bot tavsifi (%s) o'rnatilmadi: %s", lg, e)
     admin = private + [BotCommand(command="stat", description="📊 Statistika (admin)"),
@@ -1335,7 +1392,7 @@ async def main():
     api.on_lang = LANG_CACHE.__setitem__
     app = webapi.make_app(api)
     if WEBAPP_URL:
-        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="⛄ Oʻynash / Play", web_app=WebAppInfo(url=WEBAPP_URL)))
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="⛄ Qor odam" if game.CLOSED else "⛄ Oʻynash / Play", web_app=WebAppInfo(url=WEBAPP_URL)))
         print("\n" + "=" * 64 + f"\n  MINI APP MANZILI:  {WEBAPP_URL}\n"
               "  Guruhda ishlashi uchun shu manzilni BotFather'ga qo'ying:\n"
               "  /mybots -> bot -> Bot Settings -> Configure Mini App -> URL\n" + "=" * 64 + "\n", flush=True)

@@ -561,3 +561,8 @@ def contest_me(place: int, kg: int, need: int) -> str:
 
 
 CONTEST_NONE = "⛄ <b>Sizda hali qor yoʻq.</b> Hoziroq boshlang — sovgʻa qutisi va chana poygasi tez kg beradi!"
+
+
+# o'yin yopiq paytdagi xabar
+GAME_CLOSED = "⛄ <b>Biz bilan boʻlganingiz uchun rahmat!</b> ❤️\n\nYana 2027-dekabrda koʻrishamiz! ❄️"
+GAME_CLOSED_SHORT = "Biz bilan boʻlganingiz uchun rahmat! ❤️\nYana 2027-dekabrda koʻrishamiz! ❄️"

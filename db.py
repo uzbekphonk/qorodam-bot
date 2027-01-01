@@ -759,6 +759,11 @@ class DB:
                     "reward": reward, "total": len(questions), "owner_id": q["owner_id"]}
 
     # ---------- erish ----------
+    async def freeze_melt(self, day: date):
+        """O'yin yopiq: erish hisobini bugunga suradi — qayta ochilganda yopiq kunlar uchun qor erimaydi."""
+        async with self.w() as s:
+            await s.run("UPDATE snowmen SET last_melt_day=? WHERE last_melt_day < ?", day.isoformat(), day.isoformat())
+
     async def run_melt(self, day: date):
         """Yangi kun boshlanganda: kecha hech kim qo'shmagan qor odamlar eriydi.
 

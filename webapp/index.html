@@ -219,6 +219,18 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
 .gcard p{font-size:19px;line-height:1.4;font-weight:800;margin:0 0 26px;text-wrap:balance}
 .chip.ny.fwc{background:var(--gold);color:var(--ink);cursor:pointer}
 
+/* o'yin yopiq: xayrlashuv ekrani */
+.bye{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;
+  padding:calc(20px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));text-align:center;color:#fff;
+  background:linear-gradient(180deg,var(--night1),var(--night2));animation:fadeBye .6s ease both}
+.bye[hidden]{display:none}
+.bye>*{position:relative;z-index:2}
+.bye #snow{position:absolute;inset:0;z-index:1;pointer-events:none}
+.bye>svg{overflow:visible;clip-path:inset(-50vh -100vw 0 -100vw);width:min(100%,420px);height:min(52vh,440px);flex:none}
+.bye h2{display:block;font-size:30px;line-height:1.18;font-weight:900;color:var(--gold);margin:6px 0 0;text-wrap:balance}
+.bye p{font-size:20px;line-height:1.35;font-weight:800;margin:0;text-wrap:balance}
+@keyframes fadeBye{from{opacity:0}to{opacity:1}}
+
 /* natija oynasi */
 .pop{position:fixed;left:50%;top:50%;z-index:41;width:min(86vw,340px);transform:translate(-50%,-50%) scale(.7);opacity:0;
   pointer-events:none;transition:all .35s cubic-bezier(.3,1.5,.5,1);background:var(--cream);color:var(--ink);
@@ -407,6 +419,9 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
     </div></div>
   </div>
 </div>
+
+<div class="bye" id="bye" hidden><svg id="byeSvg" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax meet" aria-hidden="true"></svg>
+  <h2 data-t="byeT"></h2><p data-t="byeS"></p></div>
 
 <div class="greet" id="greet" role="dialog" aria-labelledby="greetH">
   <div class="gcard"><h2 id="greetH" data-t="fwTitle"></h2><p data-t="fwText"></p>
@@ -602,6 +617,7 @@ uz: {
   giftDone: d => d.kind === "chance" ? "Bugun: +1 qoʻshimcha imkoniyat" : `Bugun: +${d.amount} kg`,
   zHint: "Ikki barmoq bilan kattalashtiring, suring yoki ikki marta bosing", zLocked: kg => `🔒 ${kg} kg da ochiladi`,
   musicOn: "🎵 Fon musiqasi: yoqilgan", musicOff: "🎵 Fon musiqasi: oʻchirilgan",
+  byeT: "Biz bilan boʻlganingiz uchun rahmat! ❤️", byeS: "Yana 2027-dekabrda koʻrishamiz! ❄️",
   fwTitle: "Bayramingiz bilan!", fwText: "Biz bilan boʻlgan barchaga rahmat! ❤️", fwBtn: "⛄ Oʻyinga oʻtish", fwChip: "🎆 Bayramingiz bilan!",
   nyDays: n => `🎄 Yangi yilga ${n} kun`, nyHappy: "🎄 Yangi yil muborak!",
   sTopH: "🏆 Chana rekordlari", sNoRuns: "Hali hech kim poyga qilmagan. Birinchi boʻling!", sJump: "Sakrash!",
@@ -687,6 +703,7 @@ ru: {
   giftDone: d => d.kind === "chance" ? "Сегодня: +1 попытка" : `Сегодня: +${d.amount} кг`,
   zHint: "Увеличивайте двумя пальцами, двигайте или нажмите дважды", zLocked: kg => `🔒 Откроется на ${kg} кг`,
   musicOn: "🎵 Фоновая музыка: включена", musicOff: "🎵 Фоновая музыка: выключена",
+  byeT: "Спасибо, что были с нами! ❤️", byeS: "Увидимся снова в декабре 2027 года! ❄️",
   fwTitle: "С праздником!", fwText: "Спасибо всем, кто был с нами! ❤️", fwBtn: "⛄ К игре", fwChip: "🎆 С праздником!",
   nyDays: n => `🎄 До НГ ${n} дн.`, nyHappy: "🎄 С Новым годом!",
   sTopH: "🏆 Рекорды на санках", sNoRuns: "Ещё никто не катался. Будьте первым!", sJump: "Прыжок!",
@@ -772,6 +789,7 @@ en: {
   giftDone: d => d.kind === "chance" ? "Today: +1 extra add" : `Today: +${d.amount} kg`,
   zHint: "Pinch to zoom, drag to move or double-tap", zLocked: kg => `🔒 Unlocks at ${kg} kg`,
   musicOn: "🎵 Background music: on", musicOff: "🎵 Background music: off",
+  byeT: "Thank you for being with us! ❤️", byeS: "See you again in December 2027! ❄️",
   fwTitle: "Happy New Year!", fwText: "Thank you to everyone who has been with us! ❤️", fwBtn: "⛄ To the game", fwChip: "🎆 Happy New Year!",
   nyDays: n => `🎄 ${n} days to New Year`, nyHappy: "🎄 Happy New Year!",
   sTopH: "🏆 Sled records", sNoRuns: "Nobody has raced yet. Be the first!", sJump: "Jump!",
@@ -1252,7 +1270,7 @@ async function api(path, extra) {
   const r = await fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(Object.assign({ initData, startParam }, extra || {})) });
   let j = null; try { j = await r.json(); } catch (e) {}
-  if (!r.ok) { const err = new Error((j && j.error) || ("HTTP " + r.status)); err.code = j && j.error; throw err; }
+  if (!r.ok) { const err = new Error((j && j.error) || ("HTTP " + r.status)); err.code = j && j.error; if (err.code === "closed") bye({}); throw err; }
   return j;
 }
 function fail(e) {
@@ -1260,10 +1278,18 @@ function fail(e) {
   $("loading").innerHTML = `<div class="ic">⛄</div><p>${msg}</p><button class="btn gold" style="max-width:260px" onclick="location.reload()">${t("retry")}</button>`;
   $("loading").style.display = "flex";
 }
+function bye(st) {
+  if (!$("bye").hidden) return;
+  $("byeSvg").innerHTML = scene({ stage: st.stage == null ? 3 : Math.max(1, st.stage), progress: 0, newYear: null }, "b");
+  $("bye").append($("snow")); $("bye").hidden = false; $("loading").style.display = "none"; $("app").style.visibility = "hidden";
+  closedNow = true; if (typeof musicStop === "function") musicStop();
+}
+let closedNow = false;
 async function load() {
   try {
     const st = await api("state");
     if (st.lang && st.lang !== LANG) { LANG = st.lang; applyStatic(); }
+    if (st.closed) { bye(st); return; }
     render(st, { force: true }); hideIntro();
   }
   catch (e) { fail(e); }
@@ -2114,7 +2140,7 @@ function musicTick() {
   }
 }
 function musicStart() {
-  if (!MUSIC.on || !soundOn || MUSIC.timer || document.hidden) return;
+  if (closedNow || !MUSIC.on || !soundOn || MUSIC.timer || document.hidden) return;
   try {
     const c = musicCtx(); if (c.state === "suspended") c.resume();
     MUSIC.master.gain.cancelScheduledValues(c.currentTime);
@@ -2255,6 +2281,7 @@ $("sledBtn").onclick = () => { haptic("impactOccurred", "light"); openSled(); };
 if (!initData) {
   $("loading").innerHTML = `<div class="ic">⛄</div><p>${t("outside")}</p>`;
 } else load().then(() => {
+  if (closedNow) return;
   const qs = new URLSearchParams(location.search);
   const quizId = startParam.startsWith("q_") ? startParam.slice(2) : qs.get("quiz");
   if (quizId) playQuiz(quizId);

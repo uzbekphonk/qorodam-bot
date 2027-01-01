@@ -2,6 +2,7 @@
 
 Bu faylda Telegram ham, ma'lumotlar bazasi ham yo'q, shuning uchun uni alohida sinash oson.
 """
+import os
 import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone, date
@@ -90,6 +91,9 @@ STORY_JOIN_BONUS = 20     # storydagi havoladan kirgan yangi odamga
 STORY_FIRST_BONUS = 50    # storydan birinchi bo'lib kirgan odamga
 STORY_PERIOD_DAYS = 7     # story bonusi necha kunda bir marta
 STORY_PROOF_WAIT = 3600   # «skrinshot yuboring» deganidan keyin necha soniya kutiladi
+# O'yin yopiq: bot va Mini App faqat «rahmat, 2027-dekabrda ko'rishamiz» deydi, kg va reyting muzlatilgan.
+# Qayta ochish: Render'da GAME_CLOSED=0
+CLOSED = os.environ.get("GAME_CLOSED", "1") != "0"
 # O'yin 2027-yil 1-yanvarda tugadi: «qor qo'shing» eslatmasi va «qor eridi» xabari yuborilmaydi. Qaytarish: True
 SNOW_MESSAGES = False
 COOLDOWN = 2 * 3600      # qor qo'shish orasidagi vaqt (soniya)

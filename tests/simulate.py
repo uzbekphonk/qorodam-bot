@@ -23,6 +23,7 @@ from aiogram.types import (CallbackQuery, Chat, ChatMemberMember, ChatMemberLeft
 import bot as app
 import game
 
+game.CLOSED = False
 game.SNOW_MESSAGES = True     # eslatmalar mantiqi ham sinaladi (ishda o'chirilgan)
 from db import DB
 

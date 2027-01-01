@@ -467,8 +467,26 @@ class Api:
         return web.json_response({"ok": True})
 
 
+@web.middleware
+async def closed_mw(request, handler):
+    """O'yin yopiq bo'lsa: /api/state faqat xayrlashuv ekrani uchun ma'lumot beradi, qolgan /api/* rad etiladi."""
+    if not game.CLOSED or not request.path.startswith("/api/"):
+        return await handler(request)
+    if request.path != "/api/state":
+        return web.json_response({"error": "closed"}, status=410)
+    out = {"closed": True}
+    try:
+        resp = await handler(request)
+        if resp.status == 200:
+            st = json.loads(resp.text)
+            out.update(lang=st.get("lang"), stage=st.get("stage"))
+    except Exception:          # nima bo'lsa ham xayrlashuv yozuvi chiqsin
+        pass
+    return web.json_response(out)
+
+
 def make_app(api: Api) -> web.Application:
-    app = web.Application(client_max_size=64 * 1024)
+    app = web.Application(client_max_size=64 * 1024, middlewares=[closed_mw])
     app.router.add_get("/", api.h_index)
     app.router.add_get("/health", api.h_health)
     app.router.add_get("/story.png", api.h_story_png)
