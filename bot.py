@@ -1003,7 +1003,7 @@ async def broadcast(bot: Bot, admin_id: int | None, name: str = DEFAULT_POST, on
 async def cmd_notify(message: Message):
     await db.upsert_user(message.from_user.id, message.from_user.first_name, message.from_user.username, game.today())
     await db.set_notify(message.from_user.id, True)
-    await message.answer(texts.NOTIFY_ON)
+    await message.answer(texts.NOTIFY_ON if game.SNOW_MESSAGES else texts.NOTIFY_PAUSED)
 
 
 @router.callback_query(F.data == "notify_off")
@@ -1140,7 +1140,7 @@ async def cb_invite(cb: CallbackQuery):
 async def melt_once(bot: Bot, day=None):
     sent = 0
     for m in await db.run_melt(day or game.today()):
-        if not m["active"]:
+        if not m["active"] or not game.SNOW_MESSAGES:
             continue
         try:
             with texts.use("uz" if m["is_group"] else await lang_of(m["chat_id"])):
@@ -1168,7 +1168,7 @@ async def melt_loop(bot: Bot, every: int = 300):
 
 async def remind_once(bot: Bot, now=None) -> int:
     """Qor qo'shish vaqti kelganlarga shaxsiy xabar yuboradi (tunda emas). Yuborilganlar sonini qaytaradi."""
-    if game.is_quiet():
+    if not game.SNOW_MESSAGES or game.is_quiet():
         return 0
     rows = await db.due_reminders(now)
     if not rows:

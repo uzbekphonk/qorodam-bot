@@ -22,6 +22,8 @@ from aiogram.types import (CallbackQuery, Chat, ChatMemberMember, ChatMemberLeft
 
 import bot as app
 import game
+
+game.SNOW_MESSAGES = True     # eslatmalar mantiqi ham sinaladi (ishda o'chirilgan)
 from db import DB
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
@@ -307,6 +309,11 @@ async def main():
           f"Guruh qor odami eridi: {before_g} → {after_g} kg, guruhga xabar ketdi")
     sent = await app.melt_once(bot, day3)
     check(sent == 0, "Bir kunda ikki marta erimaydi")
+    game.SNOW_MESSAGES = False
+    b4 = (await app.db.snowman(group.id))["kg"]
+    sent = await app.melt_once(bot, day3 + timedelta(days=1))
+    check(sent == 0 and not session.take() and (await app.db.snowman(group.id))["kg"] < b4, "O'yin tugagan: qor eriydi, lekin xabar ketmaydi")
+    game.SNOW_MESSAGES = True
 
     print("\n10b) 2 soatlik qor qo'shish va eslatmalar")
     hero = User(id=1050, is_bot=False, first_name="Bekzod")
@@ -326,6 +333,9 @@ async def main():
     await app.db.add_snow(GRP := group.id, hero.id, game.today(), now=t0)  # guruhda ham qo'shgan
     async with app.db.w() as s_:
         await s_.run("UPDATE members SET last_ts=? WHERE user_id=?", time.time() - 7300, hero.id)
+    game.SNOW_MESSAGES = False
+    check(await app.remind_once(bot) == 0 and not session.take(), "O'yin tugagan (SNOW_MESSAGES=False): eslatma ketmaydi")
+    game.SNOW_MESSAGES = True
     n = await app.remind_once(bot)
     msgs = [x for x in session.take() if x[0] == "text" and x[1] == hero.id]
     check(n == 1 and msgs and "vaqti keldi" in msgs[0][2] and "Sinfdoshlar" in msgs[0][2],

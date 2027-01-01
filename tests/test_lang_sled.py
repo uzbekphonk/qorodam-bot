@@ -19,6 +19,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 import bot as app
 import game
+
+game.SNOW_MESSAGES = True
 import texts
 import webapi
 from tests.simulate import FakeTelegram, cb_update, feed, fresh_db, msg_update

@@ -44,7 +44,7 @@ def card_caption(title: str, kg: int, today_count: int, is_group: bool, miniapp:
 
 RULES = (
     "❓ <b>How to play?</b>\n\n"
-    "❄️ Every <b>2 hours</b> tap «Add snow» — you get 3 to 10 kg. The bot reminds you when it's time.\n"
+    "❄️ Every <b>2 hours</b> tap «Add snow» — you get 3 to 10 kg.\n"
     "✨ 10% chance of <b>golden snow</b> — twice as much!\n"
     "🎁 3% chance of a <b>Santa's gift</b>: +25 kg.\n"
     "🔥 Play every day in a row — +1 kg bonus on the first snow of the day (up to 5 kg).\n"
@@ -78,7 +78,7 @@ def stage_up(name: str, kg: int) -> str:
 
 
 def already_added(wait: str) -> str:
-    return f"Snow added ✅\nNext one in {wait}. I'll remind you! ⏰"
+    return f"Snow added ✅\nNext one in {wait}."
 
 
 def melt_notice(lost: int, kg: int, is_group: bool) -> str:
@@ -170,6 +170,7 @@ def reminder(items: list) -> str:
 
 
 NOTIFY_OFF = "🔕 Reminders are off. Send /eslatma to turn them back on."
+NOTIFY_PAUSED = "🔕 The game has ended, so snow reminders are no longer sent."
 NOTIFY_ON = "🔔 Reminders are on. I'll let you know when it's time to add snow!"
 STAFF_GRANTED_NOTICE = "🔑 You got access: tap a player in the Mini App leaderboard to open their private chat."
 
@@ -354,7 +355,7 @@ def sled_reward(kg: int, left: int, total: int) -> str:
 
 
 COMMANDS_PRIVATE = [("start", "Start the game"), ("qor", "Add snow"), ("reyting", "Leaderboard"),
-                    ("yordam", "Rules"), ("eslatma", "Turn on reminders"),
+                    ("yordam", "Rules"),
                     ("story", f"Post to story, get +{game.STORY_BONUS} kg"), ("donat", "⭐ Support with Stars"),
                     ("til", "🌐 Change language"), ("paysupport", "Payment support")]
 COMMANDS_GROUP = [("qorodam", "Show the group snowman"), ("qor", "Add snow"),

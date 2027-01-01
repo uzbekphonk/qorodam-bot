@@ -53,7 +53,7 @@ def card_caption(title: str, kg: int, today_count: int, is_group: bool, miniapp:
 
 RULES = (
     "❓ <b>Qanday o'ynaladi?</b>\n\n"
-    "❄️ Har <b>2 soatda</b> «Qor qo'shish» tugmasini bosing — 3 dan 10 kg gacha qor tushadi. Vaqt kelganda bot eslatadi.\n"
+    "❄️ Har <b>2 soatda</b> «Qor qo'shish» tugmasini bosing — 3 dan 10 kg gacha qor tushadi.\n"
     "✨ 10% ehtimol bilan <b>oltin qor</b> tushadi — ikki baravar ko'p!\n"
     "🎁 3% ehtimol bilan <b>Qorbobo sovg'asi</b>: +25 kg.\n"
     "🔥 Har kuni ketma-ket o'ynasangiz, kunning birinchi qoriga +1 kg bonus (5 kg gacha).\n"
@@ -87,7 +87,7 @@ def stage_up(name: str, kg: int) -> str:
 
 
 def already_added(wait: str) -> str:
-    return f"Qor qo'shdingiz ✅\nKeyingisi {wait}dan keyin. Vaqt kelganda eslatib qo'yaman! ⏰"
+    return f"Qor qo'shdingiz ✅\nKeyingisi {wait}dan keyin."
 
 
 def melt_notice(lost: int, kg: int, is_group: bool) -> str:
@@ -185,6 +185,7 @@ def reminder(items: list) -> str:
 
 
 NOTIFY_OFF = "🔕 Eslatmalar o'chirildi. Qayta yoqish uchun /eslatma yozing."
+NOTIFY_PAUSED = "🔕 Oʻyin tugadi, qor qoʻshish eslatmalari endi yuborilmaydi."
 NOTIFY_ON = "🔔 Eslatmalar yoqildi. Qor qo'shish vaqti kelganda xabar beraman!"
 
 
@@ -520,7 +521,7 @@ def sled_reward(kg: int, left: int, total: int) -> str:
 
 # buyruqlar menyusi
 COMMANDS_PRIVATE = [("start", "Oʻyinni boshlash"), ("qor", "Qor qoʻshish"), ("reyting", "Reyting"),
-                    ("yordam", "Qoidalar"), ("eslatma", "Eslatmalarni yoqish"),
+                    ("yordam", "Qoidalar"),
                     ("story", f"Storyga qoʻyib +{game.STORY_BONUS} kg olish"),
                     ("donat", "⭐ Stars bilan qoʻllab-quvvatlash"), ("til", "🌐 Tilni oʻzgartirish"),
                     ("paysupport", "Toʻlovlar boʻyicha yordam")]
