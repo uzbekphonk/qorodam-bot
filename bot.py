@@ -495,6 +495,7 @@ def is_admin(user_id: int) -> bool:
 # /post -> barcha postlar ro'yxati (tanlab yuboriladi); /post <nomi> -> to'g'ridan-to'g'ri o'sha post.
 # Har bir post: announcements/<fayl>.html + .png. Yangi post qo'shish: shu ro'yxatning boshiga yozing.
 POSTS = {
+    "golib": "golib",
     "mushak": "mushak",
     "oxirgi_kun": "oxirgi_kun",
     "premium": "premium",
@@ -506,6 +507,7 @@ POSTS = {
     "yangiliklar": "yangiliklar",
 }
 POST_TITLES = {
+    "golib": "🏆 Konkurs gʻolibi eʼlon qilindi (3 tilda)",
     "mushak": "🎆 Mushakbozlik boshlandi (3 tilda, 23:59 da oʻzi ketadi)",
     "oxirgi_kun": "⏰ 1 kun qoldi! Har kimga oʻz oʻrni (3 tilda)",
     "premium": "🏆 Konkurs: 1-oʻringa 3 oylik Premium (3 tilda)",
